@@ -110,7 +110,7 @@ async function imOpen(url){
   let reader=doc;const readHref=doc.querySelector('div.gthumb a[href]')?.getAttribute('href');
   if(readHref){const ru=new URL(readHref,u.origin);if(ru.origin!==u.origin)throw Error('Unexpected reader host');reader=await fetchDoc(ru.pathname+ru.search)}
   const raw=reader.documentElement.innerHTML;
-  const match=raw.match(/g_th\\s*=\\s*\\$\\.parseJSON\\('([\\s\\S]*?)'\\)/);
+  const match=raw.match(/g_th\s*=\s*\$\.parseJSON\('([\s\S]*?)'\)/);
   if(!match)throw Error('Public reader image manifest was not found. This gallery may use a changed reader format.');
   const manifest=JSON.parse(match[1].replace(/\\\\'/g,"'").replace(/\\\\\\\\/g,"\\\\"));
   const val=id=>reader.querySelector('#'+id)?.value||doc.querySelector('#'+id)?.value||'';
@@ -118,7 +118,7 @@ async function imOpen(url){
   if(!dir||!gid||!Number.isFinite(galleryId))throw Error('Reader path metadata is missing.');
   const ranges=[[274825,'m1'],[403818,'m2'],[527143,'m3'],[632481,'m4'],[816010,'m5'],[970098,'m6'],[1121113,'m7'],[1259410,'m8'],[1439024,'m9'],[1663755,'m10']];
   const server=ranges.find(([max])=>galleryId<=max)?.[1]||'m11',ext={j:'.jpg',p:'.png',b:'.bmp',g:'.gif',w:'.webp'};
-  const pages=Object.entries(manifest).map(([k,v])=>'https://'+server+'.imhentai.xxx/'+encodeURIComponent(dir)+'/'+encodeURIComponent(gid)+'/'+encodeURIComponent(k+(ext[String(v).split(',')[0]]||'.jpg')));
+  const pages=Object.entries(manifest).map(([k,v])=>'https://'+server+'.imhentai.xxx/'+String(dir).split('/').map(encodeURIComponent).join('/')+'/'+String(gid).split('/').map(encodeURIComponent).join('/')+'/'+encodeURIComponent(k+(ext[String(v).split(',')[0]]||'.jpg')));
   if(!pages.length)throw Error('No pages found.');
   $('#imReaderTitle').textContent=title;$('#imReaderStatus').textContent=pages.length+' pages';
   $('#imReaderPages').innerHTML=pages.map((src,i)=>'<img src="'+IMIMG+encodeURIComponent(src)+'" loading="'+(i<2?'eager':'lazy')+'" alt="Page '+(i+1)+'">').join('');
