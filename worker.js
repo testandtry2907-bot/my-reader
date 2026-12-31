@@ -47,6 +47,29 @@ export default {
       return new Response(upstream.body, { status: upstream.status, headers });
     }
 
+    if (url.pathname === "/api/eh-image") {
+      const raw = url.searchParams.get("url");
+      if (!raw) return new Response("Missing image URL", { status: 400 });
+      let target;
+      try { target = new URL(raw); } catch { return new Response("Invalid URL", { status: 400 }); }
+      const host = target.hostname.toLowerCase();
+      const allowed = target.protocol === "https:" && (
+        host === "ehgt.org" || host.endsWith(".ehgt.org") ||
+        host === "e-hentai.org" || host.endsWith(".e-hentai.org") ||
+        host === "ehentai.org" || host.endsWith(".ehentai.org")
+      );
+      if (!allowed) return new Response("Image host not allowed", { status: 403 });
+      const upstream = await fetch(target, {
+        headers: { Referer: "https://e-hentai.org/", Accept: "image/avif,image/webp,image/apng,image/*,*/*;q=0.8" },
+        cf: { cacheTtl: 86400, cacheEverything: true }
+      });
+      const headers = new Headers(upstream.headers);
+      headers.set("Access-Control-Allow-Origin", "*");
+      headers.set("Cache-Control", "public, max-age=86400");
+      headers.set("X-Content-Type-Options", "nosniff");
+      return new Response(upstream.body, { status: upstream.status, headers });
+    }
+
     if (url.pathname === "/api/ehentai") {
       const path = url.searchParams.get("path") || "/";
       if (!path.startsWith("/") || path.startsWith("//") || path.includes("..")) {
