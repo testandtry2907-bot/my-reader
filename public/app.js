@@ -105,7 +105,7 @@ $('#imSearchForm').onsubmit=e=>{e.preventDefault();imQuery=$('#imQuery').value.t
 $('#imPrev').onclick=()=>imBrowse(imPage-1);$('#imNext').onclick=()=>imBrowse(imPage+1);
 async function imOpen(url){
  try{
-  const u=new URL(url);if(u.origin!=='https://imhentai.xxx'||!/^\x2fgallery\x2f\d+\x2f?$/.test(u.pathname)))throw Error('Invalid gallery URL');
+  const u=new URL(url);if(u.origin!=='https://imhentai.xxx'||!/^\x2fgallery\x2f\d+\x2f?$/.test(u.pathname))throw Error('Invalid gallery URL');
   const fetchDoc=async path=>{const r=await fetch(IM+encodeURIComponent(path),{headers:{Accept:'text/html'}});const t=await r.text();if(!r.ok)throw Error('IMHentai returned HTTP '+r.status);return new DOMParser().parseFromString(t,'text/html')};
   const doc=await fetchDoc(u.pathname);const title=doc.querySelector('h1')?.textContent?.trim()||'IMHentai gallery';
   let reader=doc;const readHref=doc.querySelector('div.gthumb a[href]')?.getAttribute('href');
