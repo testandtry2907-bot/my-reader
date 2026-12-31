@@ -89,7 +89,7 @@ function renderIm(items){
  $('#imGrid').querySelectorAll('img').forEach(img=>img.addEventListener('error',()=>{img.alt='Cover unavailable';img.classList.add('image-error')},{once:true}));
 }
 
-$('#imApplyFilters').onclick=()=>{imQuery=$('#imTags').value.trim();imCategory=$('#imCategory').value;imLanguage=$('#imLanguage').value;$('#imQuery').value=imQuery;imBrowse(0)};
+$('#imApplyFilters').onclick=()=>{imQuery=$('#imTags').value.trim();imCategory=$('#imCategory').value;imLanguage=$('#imLanguage').value;imBrowsePath='';$('#imQuery').value=imQuery;imBrowse(0)};
 function renderImTagLinks(doc){
  const links=[...doc.querySelectorAll('a[href]')].filter(a=>/\\/(tag|category|artist|parody|character|language)\\//i.test(a.getAttribute('href')||''));
  const seen=new Set();const items=links.filter(a=>{const href=new URL(a.getAttribute('href'),'https://imhentai.xxx').href;if(seen.has(href))return false;seen.add(href);return true}).slice(0,36);
@@ -113,8 +113,8 @@ async function imBrowse(next=0){
  }catch(e){$('#imGrid').innerHTML='';imStatus(e.message)}
  finally{imBusy=false}
 }
-$('#imLatest').onclick=()=>{imQuery='';$('#imQuery').value='';imBrowse(0)};
-$('#imSearchForm').onsubmit=e=>{e.preventDefault();imQuery=$('#imQuery').value.trim();imBrowse(0)};
+$('#imLatest').onclick=()=>{imQuery='';imBrowsePath='';$('#imTags').value='';$('#imQuery').value='';imBrowse(0)};
+$('#imSearchForm').onsubmit=e=>{e.preventDefault();imQuery=$('#imQuery').value.trim();imBrowsePath='';$('#imTags').value=imQuery;imBrowse(0)};
 $('#imPrev').onclick=()=>imBrowse(imPage-1);$('#imNext').onclick=()=>imBrowse(imPage+1);
 async function imOpen(url){
  try{
