@@ -12,4 +12,4 @@ jobs:
         with:
           node-version: 22
       - name: Check application JavaScript
-        run: node --check app.js && node --check functions/api/mangadex.js && node --check functions/api/md-image.js
+        run: node --check public/app.js && node --check functions/api/mangadex.js && node --check functions/api/md-image.js
