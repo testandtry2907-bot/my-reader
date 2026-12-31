@@ -8,6 +8,26 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
+    if (url.pathname === "/api/imhentai") {
+      const path = url.searchParams.get("path") || "/";
+      if (!path.startsWith("/") || path.startsWith("//") || path.includes("..")) {
+        return new Response("Invalid IMHentai path", { status: 400 });
+      }
+      const target = new URL(path, "https://imhentai.xxx");
+      if (target.hostname !== "imhentai.xxx" || target.protocol !== "https:") {
+        return new Response("Host not allowed", { status: 403 });
+      }
+      const upstream = await fetch(target, {
+        headers: { Accept: "text/html", "User-Agent": "MyReader/0.1 personal-reader" },
+        cf: { cacheTtl: 60, cacheEverything: true }
+      });
+      const headers = new Headers(upstream.headers);
+      headers.set("Access-Control-Allow-Origin", "*");
+      headers.set("Cache-Control", "public, max-age=60");
+      headers.set("X-Content-Type-Options", "nosniff");
+      return new Response(upstream.body, { status: upstream.status, headers });
+    }
+
     if (url.pathname === "/api/ehentai") {
       const path = url.searchParams.get("path") || "/";
       if (!path.startsWith("/") || path.startsWith("//") || path.includes("..")) {
