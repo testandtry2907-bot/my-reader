@@ -8,6 +8,25 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
+    if (url.pathname === "/api/im-image") {
+      const raw = url.searchParams.get("url");
+      if (!raw) return new Response("Missing image URL", { status: 400 });
+      let target;
+      try { target = new URL(raw); } catch { return new Response("Invalid URL", { status: 400 }); }
+      const host = target.hostname.toLowerCase();
+      const allowed = target.protocol === "https:" && (host === "imhentai.xxx" || host.endsWith(".imhentai.xxx") || host === "imhentai.to" || host.endsWith(".imhentai.to"));
+      if (!allowed) return new Response("Image host not allowed", { status: 403 });
+      const upstream = await fetch(target, {
+        headers: { Referer: "https://imhentai.xxx/", Accept: "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8" },
+        cf: { cacheTtl: 86400, cacheEverything: true }
+      });
+      const headers = new Headers(upstream.headers);
+      headers.set("Access-Control-Allow-Origin", "*");
+      headers.set("Cache-Control", "public, max-age=86400");
+      headers.set("X-Content-Type-Options", "nosniff");
+      return new Response(upstream.body, { status: upstream.status, headers });
+    }
+
     if (url.pathname === "/api/imhentai") {
       const path = url.searchParams.get("path") || "/";
       if (!path.startsWith("/") || path.startsWith("//") || path.includes("..")) {
