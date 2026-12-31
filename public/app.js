@@ -1,7 +1,7 @@
 (()=>{'use strict';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const EH='/api/ehentai?path=',EHIMG='/api/eh-image?url=',IM='/api/imhentai?path=',IMIMG='/api/im-image?url=';
-let page=0,query='',busy=false,imPage=0,imQuery='',imBusy=false,imCategory='',imLanguage='',imBrowsePath='';
+let page=0,query='',busy=false,ehTags='',ehCategory='',ehLanguage='',imPage=0,imQuery='',imBusy=false,imCategory='',imLanguage='',imBrowsePath='';
 let favorites=JSON.parse(localStorage.getItem('mr-eh-favorites')||'[]');
 let history=JSON.parse(localStorage.getItem('mr-eh-history')||'[]');
 const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -32,7 +32,7 @@ async function browse(nextPage=0){
  if(busy)return;busy=true;page=Math.max(0,nextPage);status('Loading E-Hentai public listings…');
  $('#ehPrev').disabled=true;$('#ehNext').disabled=true;
  try{
-  const path=(query?'/?f_search='+encodeURIComponent(query)+'&page='+page:'/?page='+page);
+  const terms=[query,ehTags,ehLanguage?'language:'+ehLanguage:''].filter(Boolean).join(' ').trim();const excluded=ehCategory?([1,2,4,8,16,32,64,128,256,512].filter(x=>x!==Number(ehCategory)).reduce((a,b)=>a+b,0)):0;const params=new URLSearchParams({f_cats:String(excluded),page:String(page)});if(terms)params.set('f_search',terms);const path='/?'+params.toString();
   const response=await fetch(EH+encodeURIComponent(path),{headers:{Accept:'text/html'}});
   const source=await response.text();
   if(response.status===429||/temporarily banned due to an excessive request rate|IP address has been temporarily banned/i.test(source))throw Error('E-Hentai has temporarily rate-limited the server connection. My Reader will not bypass that restriction. Please wait until E-Hentai restores access.');
@@ -49,7 +49,7 @@ async function browse(nextPage=0){
  finally{busy=false}
 }
 $('#ehLatest').onclick=()=>{query='';$('#ehQuery').value='';browse(0)};
-$('#ehSearchForm').onsubmit=e=>{e.preventDefault();query=$('#ehQuery').value.trim();browse(0)};
+$('#ehSearchForm').onsubmit=e=>{e.preventDefault();query=$('#ehQuery').value.trim();browse(0)};\n$('#ehApplyFilters').onclick=()=>{ehTags=$('#ehTags').value.trim();ehCategory=$('#ehCategory').value;ehLanguage=$('#ehLanguage').value.trim();browse(0)};\n$('#ehClearFilters').onclick=()=>{query='';ehTags='';ehCategory='';ehLanguage='';$('#ehQuery').value='';$('#ehTags').value='';$('#ehCategory').value='';$('#ehLanguage').value='';browse(0)};
 $('#ehPrev').onclick=()=>browse(page-1);$('#ehNext').onclick=()=>browse(page+1);
 function showDetail(g){
  $('#ehDetailTitle').textContent=g.title;$('#ehDetailMeta').textContent=g.meta;
@@ -81,15 +81,15 @@ function parseImRows(doc){
   if(!thumb){const bg=box?.querySelector('[style*="background"]')?.getAttribute('style')||'';thumb=bg.match(/url\\(['"]?(.*?)['"]?\\)/i)?.[1]||''}
   if(thumb){try{thumb=new URL(thumb,'https://imhentai.xxx').href}catch{thumb=''}}
   const title=(a.getAttribute('title')||a.textContent||img?.getAttribute('alt')||box?.innerText||'Gallery').replace(/\\s+/g,' ').trim();
-  return {href:u.href,title,thumb};
+  const tags=[...box?.querySelectorAll('.tags a,.tag a,.gallery_tags a')||[]].map(x=>x.textContent.trim()).filter(Boolean);\n  return {href:u.href,title,thumb,tags};
  }).filter(Boolean)
 }
 function renderIm(items){
- $('#imGrid').innerHTML=items.map(g=>'<article class="card">'+(g.thumb?'<img src="'+IMIMG+encodeURIComponent(g.thumb)+'" alt="" loading="lazy">':'<div class="eh-placeholder">IMHentai</div>')+'<div><b>'+esc(g.title)+'</b><button data-im-open="'+encodeURIComponent(g.href)+'">Read in My Reader</button></div></article>').join('')||'<p>No public galleries were found on this page.</p>';
+ $('#imGrid').innerHTML=items.map(g=>'<article class="card">'+(g.thumb?'<img src="'+IMIMG+encodeURIComponent(g.thumb)+'" alt="" loading="lazy">':'<div class="eh-placeholder">IMHentai</div>')+'<div><b>'+esc(g.title)+'</b>'+(g.tags?.length?'<div class="tag-pills">'+g.tags.slice(0,10).map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>':'')+'<button data-im-open="'+encodeURIComponent(g.href)+'">Read in My Reader</button></div></article>').join('')||'<p>No public galleries were found on this page.</p>';
  $('#imGrid').querySelectorAll('img').forEach(img=>img.addEventListener('error',()=>{img.alt='Cover unavailable';img.classList.add('image-error')},{once:true}));
 }
 
-$('#imApplyFilters').onclick=()=>{imQuery=$('#imTags').value.trim();imCategory=$('#imCategory').value;imLanguage=$('#imLanguage').value;imBrowsePath='';$('#imQuery').value=imQuery;imBrowse(0)};
+$('#imApplyFilters').onclick=()=>{imQuery=$('#imTags').value.trim();imCategory=$('#imCategory').value;imLanguage=$('#imLanguage').value;imBrowsePath='';$('#imQuery').value=imQuery;imBrowse(0)};\n$('#imClearFilters').onclick=()=>{imQuery='';imCategory='';imLanguage='';imBrowsePath='';$('#imTags').value='';$('#imQuery').value='';$('#imCategory').value='';$('#imLanguage').value='';imBrowse(0)};
 function renderImTagLinks(doc){
  const links=[...doc.querySelectorAll('a[href]')].filter(a=>/\\/(tag|category|artist|parody|character|language)\\//i.test(a.getAttribute('href')||''));
  const seen=new Set();const items=links.filter(a=>{const href=new URL(a.getAttribute('href'),'https://imhentai.xxx').href;if(seen.has(href))return false;seen.add(href);return true}).slice(0,36);
@@ -100,7 +100,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-im-filter]
 async function imBrowse(next=0){
  if(imBusy)return;imBusy=true;imPage=Math.max(0,next);imStatus('Loading IMHentai public listings…');$('#imPrev').disabled=true;$('#imNext').disabled=true;
  try{
-  const params=new URLSearchParams();if(imQuery)params.set('key',imQuery);if(imCategory)params.set(imCategory,'1');if(imLanguage)params.set(imLanguage,'1');params.set('page',String(imPage));const path=imBrowsePath?imBrowsePath+(imBrowsePath.includes('?')?'&':'?')+'page='+imPage:'/search/?'+params.toString();
+  const params=new URLSearchParams();if(imQuery)params.set('key',imQuery.split(',').map(x=>x.trim()).filter(Boolean).join(','));if(imCategory)params.set(imCategory,'1');if(imLanguage)params.set(imLanguage,'1');params.set('page',String(imPage));const path=imBrowsePath?imBrowsePath+(imBrowsePath.includes('?')?'&':'?')+'page='+imPage:'/search/?'+params.toString();
   const r=await fetch(IM+encodeURIComponent(path),{headers:{Accept:'text/html'}});
   const source=await r.text();
   if(!r.ok)throw Error('IMHentai returned HTTP '+r.status);
