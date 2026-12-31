@@ -1,7 +1,7 @@
 (()=>{'use strict';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const EH='/api/ehentai?path=',EHIMG='/api/eh-image?url=',IM='/api/imhentai?path=',IMIMG='/api/im-image?url=';
-let page=0,query='',busy=false,imPage=0,imQuery='',imBusy=false;
+let page=0,query='',busy=false,imPage=0,imQuery='',imBusy=false,imCategory='',imLanguage='',imBrowsePath='';
 let favorites=JSON.parse(localStorage.getItem('mr-eh-favorites')||'[]');
 let history=JSON.parse(localStorage.getItem('mr-eh-history')||'[]');
 const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -88,16 +88,25 @@ function renderIm(items){
  $('#imGrid').innerHTML=items.map(g=>'<article class="card">'+(g.thumb?'<img src="'+IMIMG+encodeURIComponent(g.thumb)+'" alt="" loading="lazy">':'<div class="eh-placeholder">IMHentai</div>')+'<div><b>'+esc(g.title)+'</b><button data-im-open="'+encodeURIComponent(g.href)+'">Read in My Reader</button></div></article>').join('')||'<p>No public galleries were found on this page.</p>';
  $('#imGrid').querySelectorAll('img').forEach(img=>img.addEventListener('error',()=>{img.alt='Cover unavailable';img.classList.add('image-error')},{once:true}));
 }
+
+$('#imApplyFilters').onclick=()=>{imQuery=$('#imTags').value.trim();imCategory=$('#imCategory').value;imLanguage=$('#imLanguage').value;$('#imQuery').value=imQuery;imBrowse(0)};
+function renderImTagLinks(doc){
+ const links=[...doc.querySelectorAll('a[href]')].filter(a=>/\\/(tag|category|artist|parody|character|language)\\//i.test(a.getAttribute('href')||''));
+ const seen=new Set();const items=links.filter(a=>{const href=new URL(a.getAttribute('href'),'https://imhentai.xxx').href;if(seen.has(href))return false;seen.add(href);return true}).slice(0,36);
+ $('#imTagLinks').innerHTML=items.map(a=>'<a href="#" data-im-filter="'+encodeURIComponent(a.href)+'">'+esc(a.textContent.trim())+'</a>').join('');
+}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-im-filter]');if(t){e.preventDefault();const u=new URL(decodeURIComponent(t.dataset.imFilter));if(u.origin==='https://imhentai.xxx'){imQuery='';$('#imTags').value='';$('#imQuery').value='';imCategory='';imLanguage='';imBrowsePath=u.pathname+u.search;imBrowse(0)}}});
+
 async function imBrowse(next=0){
  if(imBusy)return;imBusy=true;imPage=Math.max(0,next);imStatus('Loading IMHentai public listings…');$('#imPrev').disabled=true;$('#imNext').disabled=true;
  try{
-  const path=imQuery?'/search/?key='+encodeURIComponent(imQuery)+'&page='+imPage:'/home/?page='+imPage;
+  const params=new URLSearchParams();if(imQuery)params.set('key',imQuery);if(imCategory)params.set(imCategory,'1');if(imLanguage)params.set(imLanguage,'1');params.set('page',String(imPage));const path=imBrowsePath?imBrowsePath+(imBrowsePath.includes('?')?'&':'?')+'page='+imPage:'/search/?'+params.toString();
   const r=await fetch(IM+encodeURIComponent(path),{headers:{Accept:'text/html'}});
   const source=await r.text();
   if(!r.ok)throw Error('IMHentai returned HTTP '+r.status);
   if(/temporarily banned|too many requests|captcha|verify you are human/i.test(source))throw Error('IMHentai is temporarily limiting this request.');
   const doc=new DOMParser().parseFromString(source,'text/html');
-  const items=parseImRows(doc);renderIm(items);$('#imGrid').dataset.loaded='1';imStatus(items.length+' public galleries found.');
+  const items=parseImRows(doc);renderIm(items);renderImTagLinks(doc);$('#imGrid').dataset.loaded='1';imStatus(items.length+' public galleries found.');
   $('#imPage').textContent='Page '+(imPage+1);$('#imPrev').disabled=imPage===0;
   const nextLink=[...doc.querySelectorAll('a[href]')].find(a=>/next|»|›/i.test(a.textContent.trim())||a.classList.contains('next'));
   $('#imNext').disabled=!nextLink&&!items.length;
