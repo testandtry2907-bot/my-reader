@@ -52,9 +52,10 @@ async function imBrowse(path='/'){
       const title=(a.getAttribute('title')||a.getAttribute('aria-label')||img?.getAttribute('alt')||imageLink?.getAttribute('title')||card?.querySelector('[title]')?.getAttribute('title')||card?.innerText||a.textContent||'Gallery').replace(/\s+/g,' ').trim().slice(0,220);
       let thumb=img?.getAttribute('data-src')||img?.getAttribute('data-lazy-src')||img?.getAttribute('data-original')||img?.getAttribute('src')||'';
       if(!thumb&&img?.getAttribute('srcset'))thumb=img.getAttribute('srcset').split(',')[0].trim().split(' ')[0];
+      if(thumb){try{thumb=new URL(thumb,'https://imhentai.xxx').href;}catch{thumb='';}}
       return {href,title,thumb};
     }).filter(Boolean);
-    $('#imGrid').innerHTML=items.map(x=>'<article class="card">'+(x.thumb?'<img src="'+IMIMG+encodeURIComponent(x.thumb)+'" alt="" loading="lazy">':'<div class="eh-placeholder">IMHentai gallery</div>')+'<div><b>'+esc(x.title)+'</b><button data-im-gallery="'+esc(x.href)+'">Read in My Reader</button></div></article>').join('')||'<p>No gallery links were detected in the returned page. Try the Latest galleries button once; if this repeats, the site may have changed its public page layout.</p>';
+    $('#imGrid').innerHTML=items.map(x=>'<article class="card">'+(x.thumb?'<img src="'+IMIMG+encodeURIComponent(x.thumb)+'" data-fallback="'+esc(x.thumb)+'" alt="Gallery cover" loading="lazy" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;this.dataset.fallback=\'\';}">':'<div class="eh-placeholder">IMHentai gallery</div>')+'<div><b>'+esc(x.title)+'</b><button data-im-gallery="'+esc(x.href)+'">Read in My Reader</button></div></article>').join('')||'<p>No gallery links were detected in the returned page. Try the Latest galleries button once; if this repeats, the site may have changed its public page layout.</p>';
     $('#imStatus').textContent=items.length+' public gallery links detected.';
     imLoaded=true;
   }catch(err){$('#imStatus').textContent=err.message;}
