@@ -19,7 +19,8 @@ function parseGalleryRows(doc){
   if(thumb){try{thumb=new URL(thumb,'https://e-hentai.org').href}catch{thumb=''}}
   const title=(a.getAttribute('title')||a.textContent||row.querySelector('.glname')?.textContent||'Untitled gallery').replace(/\s+/g,' ').trim();
   const meta=(row.innerText||'').replace(/\s+/g,' ').trim();
-  return {href,title,thumb,meta};
+  const tags=[...row.querySelectorAll('.gt a,.gtl a,a[href*="f_search="]')].map(x=>x.textContent.trim()).filter(Boolean);
+  return {href,title,thumb,meta,tags};
  }).filter(Boolean);
 }
 function render(items){
