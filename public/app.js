@@ -34,8 +34,13 @@ async function browse(nextPage=0){
  $('#ehPrev').disabled=true;$('#ehNext').disabled=true;
  try{
   const terms=[query,ehTags,ehLanguage?'language:'+ehLanguage:''].filter(Boolean).join(' ').trim();const excluded=ehCategory?([1,2,4,8,16,32,64,128,256,512].filter(x=>x!==Number(ehCategory)).reduce((a,b)=>a+b,0)):0;const params=new URLSearchParams({f_cats:String(excluded),page:String(page)});if(terms)params.set('f_search',terms);const path='/?'+params.toString();
-  const response=await fetch(EH+encodeURIComponent(path),{headers:{Accept:'text/html'}});
-  const source=await response.text();
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),9000);
+  let response,source;
+  try{
+   response=await fetch(EH+encodeURIComponent(path),{headers:{Accept:'text/html'},signal:controller.signal,cache:'no-store'});
+   source=await response.text();
+  }finally{clearTimeout(timeout)}
   if(response.status===429||/temporarily banned due to an excessive request rate|IP address has been temporarily banned/i.test(source))throw Error('E-Hentai has temporarily rate-limited the server connection. My Reader will not bypass that restriction. Please wait until E-Hentai restores access.');
   if(!response.ok)throw Error('E-Hentai returned HTTP '+response.status);
   const doc=new DOMParser().parseFromString(source,'text/html');
@@ -46,7 +51,15 @@ async function browse(nextPage=0){
   $('#ehPrev').disabled=page===0;
   const hasNext=!!doc.querySelector('a[href*="page='+(page+1)+'"]')||items.length>=25;
   $('#ehNext').disabled=!hasNext;
- }catch(e){$('#ehGrid').innerHTML='';status(e.message)}
+ }catch(e){
+  $('#ehGrid').innerHTML='';
+  const msg=e.name==='AbortError'?'The E-Hentai server did not respond through My Reader within 9 seconds. Open E-Hentai directly in Safari while the Worker connection is unavailable.':e.message;
+  status(msg);
+  if(/rate-limit|temporarily banned|did not respond|HTTP 5/i.test(msg)){
+   const link=document.createElement('a');link.className='eh-open';link.href='https://e-hentai.org/';link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open E-Hentai directly in Safari ↗';
+   $('#ehStatus').append(document.createTextNode(' '));$('#ehStatus').append(link);
+  }
+ }
  finally{busy=false}
 }
 $('#ehLatest').onclick=()=>{query='';$('#ehQuery').value='';browse(0)};
