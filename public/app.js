@@ -71,12 +71,14 @@ function parseImRows(doc){
  const seen=new Set();
  return anchors.map(a=>{
   let u;try{u=new URL(a.getAttribute('href'),'https://imhentai.xxx')}catch{return null}
-  if(u.hostname!=='imhentai.xxx'||!/^\x2f?gallery\x2f\d+\x2f?$/.test(u.pathname)||seen.has(u.href))return null;
+  if(u.hostname!=='imhentai.xxx'||!/^\\/gallery\\/\\d+\\/?$/.test(u.pathname)||seen.has(u.href))return null;
   seen.add(u.href);
-  let box=a;for(let n=0;n<6&&box&&!box.querySelector('img');n++)box=box.parentElement;
-  const img=box?.querySelector('img');
-  let thumb=img?.getAttribute('data-src')||img?.getAttribute('data-lazy-src')||img?.getAttribute('data-original')||img?.getAttribute('src')||'';
+  let box=a.closest('.gallery,.gallery_item,.thumb,.galleries_container,.ov_item')||a.parentElement;
+  for(let n=0;n<5&&box&&!box.querySelector('img');n++)box=box.parentElement;
+  const img=box?.querySelector('.inner_thumb img,.th_img img,.image img,img');
+  let thumb=img?.getAttribute('data-src')||img?.getAttribute('data-lazy-src')||img?.getAttribute('data-original')||img?.getAttribute('data-thumb')||img?.getAttribute('src')||'';
   if(!thumb&&img?.getAttribute('srcset'))thumb=img.getAttribute('srcset').split(',')[0].trim().split(' ')[0];
+  if(!thumb){const bg=box?.querySelector('[style*="background"]')?.getAttribute('style')||'';thumb=bg.match(/url\\(['"]?(.*?)['"]?\\)/i)?.[1]||''}
   if(thumb){try{thumb=new URL(thumb,'https://imhentai.xxx').href}catch{thumb=''}}
   const title=(a.getAttribute('title')||a.textContent||img?.getAttribute('alt')||box?.innerText||'Gallery').replace(/\\s+/g,' ').trim();
   return {href:u.href,title,thumb};
@@ -96,7 +98,9 @@ async function imBrowse(next=0){
   if(/temporarily banned|too many requests|captcha|verify you are human/i.test(source))throw Error('IMHentai is temporarily limiting this request.');
   const doc=new DOMParser().parseFromString(source,'text/html');
   const items=parseImRows(doc);renderIm(items);$('#imGrid').dataset.loaded='1';imStatus(items.length+' public galleries found.');
-  $('#imPage').textContent='Page '+(imPage+1);$('#imPrev').disabled=imPage===0;$('#imNext').disabled=items.length===0;
+  $('#imPage').textContent='Page '+(imPage+1);$('#imPrev').disabled=imPage===0;
+  const nextLink=[...doc.querySelectorAll('a[href]')].find(a=>/next|»|›/i.test(a.textContent.trim())||a.classList.contains('next'));
+  $('#imNext').disabled=!nextLink&&!items.length;
  }catch(e){$('#imGrid').innerHTML='';imStatus(e.message)}
  finally{imBusy=false}
 }
