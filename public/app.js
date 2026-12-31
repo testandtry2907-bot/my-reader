@@ -38,7 +38,7 @@ async function imBrowse(path='/'){
     const source=await response.text();
     if(/temporarily banned|too many requests|captcha|verify you are human/i.test(source))throw Error('IMHentai is currently limiting or challenging this request. Try again later from the normal website.');
     const doc=new DOMParser().parseFromString(source,'text/html');
-    const nodes=[...doc.querySelectorAll('h2.gallery_title a[href], .galleries .thumb a[href], .lc_galleries .thumb a[href], .galleries_container .thumb a[href], .ov_item .thumb a[href], .tag_gl a[href], .gallery_item a[href]')];
+    const nodes=[...doc.querySelectorAll('a[href*="/gallery/"]')];
     const seen=new Set();
     const items=nodes.map(a=>{
       const href=new URL(a.getAttribute('href'), 'https://imhentai.xxx').href;
