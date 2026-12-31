@@ -1,0 +1,47 @@
+const UPSTREAM = "https://api.mangadex.org";
+const ALLOWED_IMAGE_HOSTS = new Set(["uploads.mangadex.org", "mangadex.org"]);
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (url.pathname === "/api/mangadex") {
+      const path = url.searchParams.get("path");
+      if (!path || !path.startsWith("/") || path.startsWith("//") || path.includes("..")) {
+        return new Response("Invalid API path", { status: 400 });
+      }
+      const target = new URL(UPSTREAM + path);
+      for (const [key, value] of url.searchParams.entries()) {
+        if (key !== "path") target.searchParams.append(key, value);
+      }
+      const upstream = await fetch(target, {
+        headers: { Accept: "application/json", "User-Agent": "MyReader/0.1 personal-reader" },
+        cf: { cacheTtl: 60, cacheEverything: true }
+      });
+      const headers = new Headers(upstream.headers);
+      headers.set("Access-Control-Allow-Origin", "*");
+      headers.set("Cache-Control", "public, max-age=60");
+      return new Response(upstream.body, { status: upstream.status, headers });
+    }
+
+    if (url.pathname === "/api/md-image") {
+      const raw = url.searchParams.get("url");
+      if (!raw) return new Response("Missing image URL", { status: 400 });
+      let target;
+      try { target = new URL(raw); } catch { return new Response("Invalid URL", { status: 400 }); }
+      if (target.protocol !== "https:" || !ALLOWED_IMAGE_HOSTS.has(target.hostname)) {
+        return new Response("Host not allowed", { status: 403 });
+      }
+      const upstream = await fetch(target, {
+        headers: { Referer: "https://mangadex.org/" },
+        cf: { cacheTtl: 86400, cacheEverything: true }
+      });
+      const headers = new Headers(upstream.headers);
+      headers.set("Access-Control-Allow-Origin", "*");
+      headers.set("Cache-Control", "public, max-age=86400");
+      return new Response(upstream.body, { status: upstream.status, headers });
+    }
+
+    return env.ASSETS.fetch(request);
+  }
+};
