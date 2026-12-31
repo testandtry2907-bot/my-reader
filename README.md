@@ -11,18 +11,23 @@ An iPhone-first online manga/gallery reader inspired by the browsing and reading
 - API and image proxy functions for Cloudflare Pages
 
 ## Deployment (free tier)
-This app needs a server-side proxy because MangaDex does not provide third-party browser CORS access and its chapter images should not be hotlinked directly. Deploy with Cloudflare Pages, not GitHub Pages alone.
+This app uses Cloudflare Pages so the static site and server-side Functions can be deployed together.
 
-1. In Cloudflare Pages, create a project and connect `testandtry2907-bot/my-reader`.
-2. Use the repository root as the project root, leave build command blank, and set build output directory to `/`.
-3. Deploy. Cloudflare Pages automatically runs the functions in `functions/api/`.
-4. Open the deployed URL in iPhone Safari and choose Share → Add to Home Screen.
+1. In Cloudflare Pages, connect `testandtry2907-bot/my-reader`.
+2. Set the framework preset to **None**.
+3. Leave **Root directory** blank (repository root).
+4. Leave **Build command** blank.
+5. Set **Build output directory** to `public`.
+6. Deploy. Keep the `functions/` directory at the repository root; Cloudflare Pages will detect the Functions there.
+7. Open the deployed URL in iPhone Safari and choose Share → Add to Home Screen.
+
+The static website files are in `public/`; the API and image proxy remain in `functions/api/`. The Pages Functions route configuration is `public/_routes.json`.
 
 ## Provider rules
 MangaDex's public API policy requires crediting MangaDex, crediting scanlation groups when reading chapters, honoring content-removal requests, and not running ads or paid services on the app. Review the current policy at https://api.mangadex.org/docs/ before public release. This app does not bypass authentication, anti-bot checks, paywalls or other access controls.
 
 ## Current limitations
 - MangaDex is the first live provider; other gallery providers are not yet integrated.
-- This repository is not yet deployed to Cloudflare Pages, so live search and reading will not work until deployment.
+- Live search and reading require a successful Cloudflare Pages deployment.
 - No real iPhone Safari end-to-end test has been completed yet.
 - The current chapter list requests English chapters by default.
