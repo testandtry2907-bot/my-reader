@@ -54,7 +54,7 @@ async function imBrowse(path='/'){
       if(!thumb&&img?.getAttribute('srcset'))thumb=img.getAttribute('srcset').split(',')[0].trim().split(' ')[0];
       return {href,title,thumb};
     }).filter(Boolean);
-    $('#imGrid').innerHTML=items.map(x=>'<article class="card">'+(x.thumb?'<img src="'+esc(x.thumb)+'" alt="" loading="lazy">':'<div class="eh-placeholder">IMHentai gallery</div>')+'<div><b>'+esc(x.title)+'</b><button data-im-gallery="'+esc(x.href)+'">Read in My Reader</button></div></article>').join('')||'<p>No gallery links were detected in the returned page. Try the Latest galleries button once; if this repeats, the site may have changed its public page layout.</p>';
+    $('#imGrid').innerHTML=items.map(x=>'<article class="card">'+(x.thumb?'<img src="'+IMIMG+encodeURIComponent(x.thumb)+'" alt="" loading="lazy">':'<div class="eh-placeholder">IMHentai gallery</div>')+'<div><b>'+esc(x.title)+'</b><button data-im-gallery="'+esc(x.href)+'">Read in My Reader</button></div></article>').join('')||'<p>No gallery links were detected in the returned page. Try the Latest galleries button once; if this repeats, the site may have changed its public page layout.</p>';
     $('#imStatus').textContent=items.length+' public gallery links detected.';
     imLoaded=true;
   }catch(err){$('#imStatus').textContent=err.message;}
