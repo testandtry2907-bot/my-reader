@@ -38,7 +38,7 @@ async function imBrowse(path='/'){
     const source=await response.text();
     if(/temporarily banned|too many requests|captcha|verify you are human/i.test(source))throw Error('IMHentai is currently limiting or challenging this request. Try again later from the normal website.');
     const doc=new DOMParser().parseFromString(source,'text/html');
-    const nodes=[...doc.querySelectorAll('a[href*="/gallery/"]')];
+    const nodes=[...doc.querySelectorAll('h2.gallery_title a[href]')];
     const seen=new Set();
     const items=nodes.map(a=>{
       const href=new URL(a.getAttribute('href'), 'https://imhentai.xxx').href;
@@ -60,39 +60,52 @@ async function imBrowse(path='/'){
   }catch(err){$('#imStatus').textContent=err.message;}
 }
 async function imOpenGallery(url){
-  $('#imStatus').textContent='Loading gallery inside My Reader…';
+  $('#imStatus').textContent='Loading gallery details…';
   try{
-    const target=new URL(url,'https://imhentai.xxx');
-    if(target.origin!=='https://imhentai.xxx'||!/^\/gallery\/\d+\/?$/.test(target.pathname))throw Error('Invalid IMHentai gallery URL');
-    const response=await fetch(IM+encodeURIComponent(target.pathname),{headers:{Accept:'text/html'}});
-    if(!response.ok)throw Error('Gallery request returned HTTP '+response.status);
-    const source=await response.text();
-    if(/temporarily banned|too many requests|captcha|verify you are human/i.test(source))throw Error('IMHentai is limiting this request. Try again later from the normal website.');
-    const doc=new DOMParser().parseFromString(source,'text/html');
-    const title=doc.querySelector('h1')?.textContent?.trim()||doc.querySelector('title')?.textContent?.trim()||'IMHentai gallery';
-    let pages=[];
-    const manifest=source.match(/g_th\s*=\s*(\[[\s\S]*?\])\s*;/);
-    if(manifest){
-      try{
-        const data=JSON.parse(manifest[1]);
-        const visit=value=>{
-          if(typeof value==='string'&&/^https:\/\//i.test(value))pages.push(value);
-          else if(Array.isArray(value))value.forEach(visit);
-          else if(value&&typeof value==='object')Object.values(value).forEach(visit);
-        };
-        visit(data);
-      }catch{}
+    const galleryUrl=new URL(url,'https://imhentai.xxx');
+    if(galleryUrl.origin!=='https://imhentai.xxx'||!/^\/gallery\/\d+\/?$/.test(galleryUrl.pathname))throw Error('Invalid gallery URL');
+    const getPage=async path=>{
+      const response=await fetch(IM+encodeURIComponent(path),{headers:{Accept:'text/html'}});
+      if(!response.ok)throw Error('IMHentai returned HTTP '+response.status);
+      const text=await response.text();
+      if(/temporarily banned|too many requests|captcha|verify you are human/i.test(text))throw Error('IMHentai is rate-limiting this request. Please wait and try later.');
+      return new DOMParser().parseFromString(text,'text/html');
+    };
+    const doc=await getPage(galleryUrl.pathname);
+    const title=doc.querySelector('h1')?.textContent?.trim()||'IMHentai gallery';
+    const subtitle=doc.querySelector('p.subtitle')?.textContent?.trim()||'';
+    const input=id=>doc.querySelector('input#'+id)?.value||'';
+    let loadDir=input('load_dir'),loadId=input('load_id'),galleryId=Number(input('gallery_id'));
+    const readerUrl=doc.querySelector('div.gthumb a[href]')?.getAttribute('href');
+    let readerDoc=doc;
+    if(readerUrl){
+      const u=new URL(readerUrl,galleryUrl.origin);
+      if(u.origin!==galleryUrl.origin)throw Error('Reader host does not match the public gallery host.');
+      readerDoc=await getPage(u.pathname+u.search);
+      loadDir=readerDoc.querySelector('#image_dir')?.value||loadDir;
+      loadId=readerDoc.querySelector('#load_id')?.value||readerDoc.querySelector('#gallery_id')?.value||loadId;
+      galleryId=Number(readerDoc.querySelector('#u_id')?.value||galleryId);
     }
-    if(!pages.length){
-      pages=[...doc.querySelectorAll('#gallery img, .gallery_page img, .gallery-images img, img[data-original]')].map(img=>img.getAttribute('data-original')||img.getAttribute('data-src')||img.getAttribute('src')).filter(Boolean).map(src=>new URL(src,target.origin).href);
-    }
-    pages=[...new Set(pages)].filter(src=>{try{const u=new URL(src);return u.protocol==='https:';}catch{return false;}});
-    if(!pages.length)throw Error('Gallery details opened, but no public page-image manifest was found. The reader layout needs another verified source-specific parser.');
+    const html=readerDoc.documentElement.innerHTML;
+    const match=html.match(/g_th\s*=\s*\$\.parseJSON\('([\s\S]*?)'\)/);
+    if(!match)throw Error('Gallery metadata loaded, but its public reader image manifest was not found.');
+    let manifest;
+    try{manifest=JSON.parse(match[1].replace(/\\'/g,"'").replace(/\\\\/g,"\\"));}
+    catch{throw Error('The reader image manifest could not be parsed.');}
+    if(!loadDir||!loadId||!Number.isFinite(galleryId))throw Error('The reader page did not provide the required public image path metadata.');
+    const ranges=[[274825,'m1'],[403818,'m2'],[527143,'m3'],[632481,'m4'],[816010,'m5'],[970098,'m6'],[1121113,'m7'],[1259410,'m8'],[1439024,'m9'],[1663755,'m10']];
+    const server=ranges.find(([max])=>galleryId<=max)?.[1]||'m11';
+    const ext={j:'.jpg',p:'.png',b:'.bmp',g:'.gif',w:'.webp'};
+    const pages=Object.entries(manifest).map(([key,value])=>{
+      const type=String(value).split(',')[0];
+      return 'https://'+server+'.imhentai.xxx/'+encodeURIComponent(loadDir)+'/'+encodeURIComponent(loadId)+'/'+encodeURIComponent(key+(ext[type]||'.jpg'));
+    });
+    if(!pages.length)throw Error('No page images were listed for this gallery.');
     $('#imReaderTitle').textContent=title;
-    $('#imReaderPages').innerHTML=pages.map((src,n)=>'<img src="'+esc(src)+'" loading="'+(n<2?'eager':'lazy')+'" alt="Page '+(n+1)+'">').join('');
-    $('#imReaderStatus').textContent=pages.length+' pages · '+target.pathname;
+    $('#imReaderStatus').textContent=[subtitle,pages.length+' pages'].filter(Boolean).join(' · ');
+    $('#imReaderPages').innerHTML=pages.map((src,n)=>'<img src="'+esc(src)+'" loading="'+(n<2?'eager':'lazy')+'" alt="Page '+(n+1)+'" onerror="this.alt=\'Image unavailable\';this.classList.add(\'image-error\')">').join('');
     $('#imReader').hidden=false;
-    $('#imStatus').textContent='Opened gallery inside My Reader.';
+    $('#imStatus').textContent='Opened inside My Reader.';
   }catch(err){$('#imStatus').textContent=err.message;}
 }
 $('#imLatest').onclick=()=>imBrowse('/home/');
