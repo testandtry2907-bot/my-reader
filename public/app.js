@@ -44,10 +44,14 @@ async function imBrowse(path='/'){
       const href=new URL(a.getAttribute('href'), 'https://imhentai.xxx').href;
       if(!/^https:\/\/imhentai\.xxx\/gallery\/\d+\/?$/i.test(href)||seen.has(href))return null;
       seen.add(href);
-      const card=a.closest('.gallery_item,.thumb,.ov_item,article,li')||a.parentElement;
+      let card=a;
+      for(let n=0;n<5&&card&&!card.querySelector('img');n++)card=card.parentElement;
+      card=card||a.parentElement;
       const img=card?.querySelector('img');
-      const title=(a.textContent||img?.getAttribute('alt')||'Gallery').trim();
-      const thumb=img?.getAttribute('data-src')||img?.getAttribute('src')||'';
+      const imageLink=img?.closest('a[href*="/gallery/"]');
+      const title=(a.getAttribute('title')||a.getAttribute('aria-label')||img?.getAttribute('alt')||imageLink?.getAttribute('title')||card?.querySelector('[title]')?.getAttribute('title')||card?.innerText||a.textContent||'Gallery').replace(/\s+/g,' ').trim().slice(0,220);
+      let thumb=img?.getAttribute('data-src')||img?.getAttribute('data-lazy-src')||img?.getAttribute('data-original')||img?.getAttribute('src')||'';
+      if(!thumb&&img?.getAttribute('srcset'))thumb=img.getAttribute('srcset').split(',')[0].trim().split(' ')[0];
       return {href,title,thumb};
     }).filter(Boolean);
     $('#imGrid').innerHTML=items.map(x=>'<article class="card">'+(x.thumb?'<img src="'+esc(x.thumb)+'" alt="" loading="lazy">':'<div class="eh-placeholder">IMHentai gallery</div>')+'<div><b>'+esc(x.title)+'</b><a class="eh-open" href="'+esc(x.href)+'" target="_blank" rel="noopener noreferrer">Open gallery ↗</a></div></article>').join('')||'<p>No gallery links were detected in the returned page. Try the Latest galleries button once; if this repeats, the site may have changed its public page layout.</p>';
