@@ -71,7 +71,7 @@ function parseImRows(doc){
  const seen=new Set();
  return anchors.map(a=>{
   let u;try{u=new URL(a.getAttribute('href'),'https://imhentai.xxx')}catch{return null}
-  if(u.hostname!=='imhentai.xxx'||!/^\\/gallery\\/\\d+\\/?$/.test(u.pathname)||seen.has(u.href))return null;
+  if(u.hostname!=='imhentai.xxx'||!/^\x2f?gallery\x2f\d+\x2f?$/.test(u.pathname)||seen.has(u.href))return null;
   seen.add(u.href);
   let box=a;for(let n=0;n<6&&box&&!box.querySelector('img');n++)box=box.parentElement;
   const img=box?.querySelector('img');
@@ -83,7 +83,8 @@ function parseImRows(doc){
  }).filter(Boolean)
 }
 function renderIm(items){
- $('#imGrid').innerHTML=items.map(g=>'<article class="card">'+(g.thumb?'<img src="'+IMIMG+encodeURIComponent(g.thumb)+'" alt="" loading="lazy" onerror="this.style.display=\\'none\\'">':'<div class="eh-placeholder">IMHentai</div>')+'<div><b>'+esc(g.title)+'</b><button data-im-open="'+encodeURIComponent(g.href)+'">Read in My Reader</button></div></article>').join('')||'<p>No public galleries were found on this page.</p>';
+ $('#imGrid').innerHTML=items.map(g=>'<article class="card">'+(g.thumb?'<img src="'+IMIMG+encodeURIComponent(g.thumb)+'" alt="" loading="lazy">':'<div class="eh-placeholder">IMHentai</div>')+'<div><b>'+esc(g.title)+'</b><button data-im-open="'+encodeURIComponent(g.href)+'">Read in My Reader</button></div></article>').join('')||'<p>No public galleries were found on this page.</p>';
+ $('#imGrid').querySelectorAll('img').forEach(img=>img.addEventListener('error',()=>{img.alt='Cover unavailable';img.classList.add('image-error')},{once:true}));
 }
 async function imBrowse(next=0){
  if(imBusy)return;imBusy=true;imPage=Math.max(0,next);imStatus('Loading IMHentai public listings…');$('#imPrev').disabled=true;$('#imNext').disabled=true;
