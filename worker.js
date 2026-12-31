@@ -1,5 +1,8 @@
 const UPSTREAM = "https://api.mangadex.org";
 const ALLOWED_IMAGE_HOSTS = new Set(["uploads.mangadex.org", "mangadex.org"]);
+function isAllowedImageHost(hostname) {
+  return ALLOWED_IMAGE_HOSTS.has(hostname) || hostname === "mangadex.network" || hostname.endsWith(".mangadex.network") || hostname.endsWith(".mangadex.org");
+}
 
 export default {
   async fetch(request, env) {
@@ -29,7 +32,7 @@ export default {
       if (!raw) return new Response("Missing image URL", { status: 400 });
       let target;
       try { target = new URL(raw); } catch { return new Response("Invalid URL", { status: 400 }); }
-      if (target.protocol !== "https:" || !ALLOWED_IMAGE_HOSTS.has(target.hostname)) {
+      if (target.protocol !== "https:" || !isAllowedImageHost(target.hostname)) {
         return new Response("Host not allowed", { status: 403 });
       }
       const upstream = await fetch(target, {
