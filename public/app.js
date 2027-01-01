@@ -124,7 +124,8 @@ function renderIm(items){
  $('#imGrid').querySelectorAll('img').forEach(img=>img.addEventListener('error',()=>{img.alt='Cover unavailable';img.classList.add('image-error')},{once:true}));
 }
 
-$('#imApplyFilters').onclick=()=>{imQuery=$('#imTags').value.trim();imCategory=$('#imCategory').value;imLanguage=$('#imLanguage').value;imBrowsePath='';$('#imQuery').value=imQuery;imBrowse(0)};\n$('#imClearFilters').onclick=()=>{imQuery='';imCategory='';imLanguage='';imBrowsePath='';$('#imTags').value='';$('#imQuery').value='';$('#imCategory').value='';$('#imLanguage').value='';imBrowse(0)};
+$('#imApplyFilters').onclick=()=>{imQuery=$('#imTags').value.trim();imCategory=$('#imCategory').value;imLanguage=$('#imLanguage').value;imBrowsePath='';$('#imQuery').value=imQuery;imBrowse(0)};
+$('#imClearFilters').onclick=()=>{imQuery='';imCategory='';imLanguage='';imBrowsePath='';$('#imTags').value='';$('#imQuery').value='';$('#imCategory').value='';$('#imLanguage').value='';imBrowse(0)};
 function renderImTagLinks(doc){
  const links=[...doc.querySelectorAll('a[href]')].filter(a=>/\\/(tag|category|artist|parody|character|language)\\//i.test(a.getAttribute('href')||''));
  const seen=new Set();const items=links.filter(a=>{const href=new URL(a.getAttribute('href'),'https://imhentai.xxx').href;if(seen.has(href))return false;seen.add(href);return true}).slice(0,36);
