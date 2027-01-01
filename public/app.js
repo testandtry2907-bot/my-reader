@@ -67,22 +67,22 @@ $('#ehSearchForm').onsubmit=e=>{e.preventDefault();query=$('#ehQuery').value.tri
 $('#ehApplyFilters').onclick=()=>{ehTags=$('#ehTags').value.trim();ehCategory=$('#ehCategory').value;ehLanguage=$('#ehLanguage').value.trim();browse(0)};
 $('#ehClearFilters').onclick=()=>{query='';ehTags='';ehCategory='';ehLanguage='';$('#ehQuery').value='';$('#ehTags').value='';$('#ehCategory').value='';$('#ehLanguage').value='';browse(0)};
 $('#ehApiForm').onsubmit=async e=>{
- e.preventDefault();const out=$('#ehApiStatus'),box=$('#ehApiResult');out.textContent='Testing official E-Hentai metadata API…';box.innerHTML='';
+ e.preventDefault();const out=$('#ehApiStatus'),box=$('#ehApiResult');const log=[];const step=m=>{log.push(new Date().toLocaleTimeString()+'  '+m);out.textContent=log.join('\n')};step('1/5 Form submitted');box.innerHTML='';
  try{
-  const u=new URL($('#ehApiUrl').value.trim());
+  const u=new URL($('#ehApiUrl').value.trim());step('2/5 Gallery URL parsed');
   if(u.hostname!=='e-hentai.org'||!/^\/g\/\d+\/[a-f0-9]+\/?$/i.test(u.pathname))throw Error('Paste a normal E-Hentai gallery URL in the format https://e-hentai.org/g/ID/TOKEN/');
-  const parts=u.pathname.split('/').filter(Boolean);const gid=Number(parts[1]),token=parts[2];
+  const parts=u.pathname.split('/').filter(Boolean);const gid=Number(parts[1]),token=parts[2];step('3/5 Sending gdata request to My Reader Worker…');
   const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),12000);
   let response,data;
   try{
    response=await fetch('/api/eh-api',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({method:'gdata',gidlist:[[gid,token]],namespace:1}),signal:controller.signal,cache:'no-store'});
-   const body=await response.text();try{data=JSON.parse(body)}catch{throw Error('Worker returned non-JSON response: '+body.slice(0,160))}
+   step('4/5 Worker responded with HTTP '+response.status+'; reading response…');const body=await response.text();try{data=JSON.parse(body)}catch{throw Error('Worker returned non-JSON response: '+body.slice(0,160))}
    if(!response.ok)throw Error(data.error||('API proxy returned HTTP '+response.status));
   }finally{clearTimeout(timer)}
-  const g=data.gmetadata?.[0];if(!g||g.error)throw Error(g?.error||'No gallery metadata returned.');
-  out.textContent='Official API connection successful.';
+  step('5/5 API JSON received; checking gallery metadata…');const g=data.gmetadata?.[0];if(!g||g.error)throw Error(g?.error||'No gallery metadata returned.');
+  step('SUCCESS: gallery metadata received.');
   box.innerHTML='<h3>'+esc(g.title||'Untitled gallery')+'</h3><p>'+esc(g.category||'')+' · '+esc(g.filecount||'?')+' pages · '+esc(g.uploader||'')+'</p>'+(g.thumb?'<img class="api-thumb" src="'+EHIMG+encodeURIComponent(g.thumb)+'" alt="Gallery cover">':'')+'<div class="tag-pills">'+(g.tags||[]).map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>';
- }catch(err){out.textContent='API test failed: '+(err.name==='AbortError'?'Timed out after 12 seconds.':err.message)}
+ }catch(err){step('FAILED: '+(err.name==='AbortError'?'Timed out after 12 seconds.':err.message))}
 };
 $('#ehPrev').onclick=()=>browse(page-1);$('#ehNext').onclick=()=>browse(page+1);
 function showDetail(g){
