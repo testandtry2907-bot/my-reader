@@ -66,6 +66,13 @@ $('#ehLatest').onclick=()=>{query='';$('#ehQuery').value='';browse(0)};
 $('#ehSearchForm').onsubmit=e=>{e.preventDefault();query=$('#ehQuery').value.trim();browse(0)};
 $('#ehApplyFilters').onclick=()=>{ehTags=$('#ehTags').value.trim();ehCategory=$('#ehCategory').value;ehLanguage=$('#ehLanguage').value.trim();browse(0)};
 $('#ehClearFilters').onclick=()=>{query='';ehTags='';ehCategory='';ehLanguage='';$('#ehQuery').value='';$('#ehTags').value='';$('#ehCategory').value='';$('#ehLanguage').value='';browse(0)};
+let apiLibrary=JSON.parse(localStorage.getItem('mr-eh-api-library')||'[]');
+function drawApiLibrary(){
+ const host=$('#ehApiLibrary');if(!host)return;
+ host.innerHTML=apiLibrary.map((g,i)=>'<article class="card">'+(g.thumb?'<img src="'+EHIMG+encodeURIComponent(g.thumb)+'" alt="" loading="lazy">':'<div class="eh-placeholder">E-Hentai</div>')+'<div><b>'+esc(g.title||'Untitled gallery')+'</b><p>'+esc(g.category||'')+' · '+esc(g.filecount||'?')+' pages · '+esc(g.uploader||'')+'</p><div class="tag-pills">'+(g.tags||[]).slice(0,30).map(t=>'<span>'+esc(t)+'</span>').join('')+'</div><a class="eh-open" href="https://e-hentai.org/g/'+encodeURIComponent(g.gid)+'/'+encodeURIComponent(g.token)+'/" target="_blank" rel="noopener noreferrer">Open gallery ↗</a> <button type="button" data-api-remove="'+i+'" class="secondary">Remove</button></div></article>').join('')||'<p>No API-loaded galleries yet. Add a public gallery URL above.</p>';
+}
+$('#ehApiLibrary').addEventListener('click',e=>{const b=e.target.closest('[data-api-remove]');if(!b)return;apiLibrary.splice(Number(b.dataset.apiRemove),1);localStorage.setItem('mr-eh-api-library',JSON.stringify(apiLibrary));drawApiLibrary()});
+drawApiLibrary();
 $('#ehApiForm').onsubmit=async e=>{
  e.preventDefault();const out=$('#ehApiStatus'),box=$('#ehApiResult');const log=[];const step=m=>{log.push(new Date().toLocaleTimeString()+'  '+m);out.textContent=log.join('\n')};step('1/5 Form submitted');box.innerHTML='';
  try{
@@ -81,6 +88,9 @@ $('#ehApiForm').onsubmit=async e=>{
   }finally{clearTimeout(timer)}
   step('5/5 API JSON received; checking gallery metadata…');const g=data.gmetadata?.[0];if(!g||g.error)throw Error(g?.error||'No gallery metadata returned.');
   step('SUCCESS: gallery metadata received.');
+  const saved={gid:g.gid,token:g.token,title:g.title,title_jpn:g.title_jpn||'',category:g.category,filecount:g.filecount,uploader:g.uploader,thumb:g.thumb||'',tags:g.tags||[]};
+  apiLibrary=[saved,...apiLibrary.filter(x=>!(Number(x.gid)===Number(saved.gid)&&x.token===saved.token))].slice(0,100);
+  localStorage.setItem('mr-eh-api-library',JSON.stringify(apiLibrary));drawApiLibrary();
   box.innerHTML='<h3>'+esc(g.title||'Untitled gallery')+'</h3><p>'+esc(g.category||'')+' · '+esc(g.filecount||'?')+' pages · '+esc(g.uploader||'')+'</p>'+(g.thumb?'<img class="api-thumb" src="'+EHIMG+encodeURIComponent(g.thumb)+'" alt="Gallery cover">':'')+'<div class="tag-pills">'+(g.tags||[]).map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>';
  }catch(err){step('FAILED: '+(err.name==='AbortError'?'Timed out after 12 seconds.':err.message))}
 };
