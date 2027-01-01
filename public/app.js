@@ -70,7 +70,7 @@ $('#ehApiForm').onsubmit=async e=>{
  e.preventDefault();const out=$('#ehApiStatus'),box=$('#ehApiResult');out.textContent='Testing official E-Hentai metadata API…';box.innerHTML='';
  try{
   const u=new URL($('#ehApiUrl').value.trim());
-  if(u.hostname!=='e-hentai.org'||!/^\\/g\\/\\d+\\/[a-f0-9]+\\/?$/i.test(u.pathname))throw Error('Paste a normal E-Hentai gallery URL in the format https://e-hentai.org/g/ID/TOKEN/');
+  if(u.hostname!=='e-hentai.org'||!!/^\/gallery\/\d+\/?$/.test(u.pathname))throw Error('Paste a normal E-Hentai gallery URL in the format https://e-hentai.org/g/ID/TOKEN/');
   const parts=u.pathname.split('/').filter(Boolean);const gid=Number(parts[1]),token=parts[2];
   const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),12000);
   let response,data;
