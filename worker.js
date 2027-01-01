@@ -47,6 +47,33 @@ export default {
       return new Response(upstream.body, { status: upstream.status, headers });
     }
 
+    if (url.pathname === "/api/eh-api") {
+      if (request.method !== "POST") {
+        return new Response("POST JSON required", { status: 405, headers: { "Allow": "POST" } });
+      }
+      let payload;
+      try { payload = await request.json(); }
+      catch { return new Response("Invalid JSON", { status: 400 }); }
+      if (!payload || !["gdata", "gtoken"].includes(payload.method)) {
+        return new Response("Only documented gdata and gtoken methods are supported", { status: 400 });
+      }
+      const list = payload.method === "gdata" ? payload.gidlist : payload.pagelist;
+      if (!Array.isArray(list) || list.length < 1 || list.length > 25) {
+        return new Response("Provide 1 to 25 entries", { status: 400 });
+      }
+      const upstream = await fetch("https://api.e-hentai.org/api.php", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify(payload),
+        cf: { cacheTtl: 0, cacheEverything: false }
+      });
+      const headers = new Headers(upstream.headers);
+      headers.set("Access-Control-Allow-Origin", "*");
+      headers.set("Cache-Control", "no-store");
+      headers.set("X-Content-Type-Options", "nosniff");
+      return new Response(upstream.body, { status: upstream.status, headers });
+    }
+
     if (url.pathname === "/api/eh-image") {
       const raw = url.searchParams.get("url");
       if (!raw) return new Response("Missing image URL", { status: 400 });
