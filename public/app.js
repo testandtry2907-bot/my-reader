@@ -66,6 +66,19 @@ $('#ehLatest').onclick=()=>{query='';$('#ehQuery').value='';browse(0)};
 $('#ehSearchForm').onsubmit=e=>{e.preventDefault();query=$('#ehQuery').value.trim();browse(0)};
 $('#ehApplyFilters').onclick=()=>{ehTags=$('#ehTags').value.trim();ehCategory=$('#ehCategory').value;ehLanguage=$('#ehLanguage').value.trim();browse(0)};
 $('#ehClearFilters').onclick=()=>{query='';ehTags='';ehCategory='';ehLanguage='';$('#ehQuery').value='';$('#ehTags').value='';$('#ehCategory').value='';$('#ehLanguage').value='';browse(0)};
+$('#ehApiForm').onsubmit=async e=>{
+ e.preventDefault();const out=$('#ehApiStatus'),box=$('#ehApiResult');out.textContent='Testing official E-Hentai metadata API…';box.innerHTML='';
+ try{
+  const u=new URL($('#ehApiUrl').value.trim());
+  if(u.hostname!=='e-hentai.org'||!/^\\/g\\/\\d+\\/[a-f0-9]+\\/?$/i.test(u.pathname))throw Error('Paste a normal E-Hentai gallery URL in the format https://e-hentai.org/g/ID/TOKEN/');
+  const parts=u.pathname.split('/').filter(Boolean);const gid=Number(parts[1]),token=parts[2];
+  const response=await fetch('/api/eh-api',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({method:'gdata',gidlist:[[gid,token]],namespace:1})});
+  const data=await response.json();if(!response.ok)throw Error(data.error||('API proxy returned HTTP '+response.status));
+  const g=data.gmetadata?.[0];if(!g||g.error)throw Error(g?.error||'No gallery metadata returned.');
+  out.textContent='Official API connection successful.';
+  box.innerHTML='<h3>'+esc(g.title||'Untitled gallery')+'</h3><p>'+esc(g.category||'')+' · '+esc(g.filecount||'?')+' pages · '+esc(g.uploader||'')+'</p>'+(g.thumb?'<img class="api-thumb" src="'+EHIMG+encodeURIComponent(g.thumb)+'" alt="Gallery cover">':'')+'<div class="tag-pills">'+(g.tags||[]).map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>';
+ }catch(err){out.textContent='API test failed: '+err.message}
+};
 $('#ehPrev').onclick=()=>browse(page-1);$('#ehNext').onclick=()=>browse(page+1);
 function showDetail(g){
  $('#ehDetailTitle').textContent=g.title;$('#ehDetailMeta').textContent=g.meta;
