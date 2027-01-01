@@ -105,16 +105,16 @@ function parseImRows(doc){
  const seen=new Set();
  return anchors.map(a=>{
   let u;try{u=new URL(a.getAttribute('href'),'https://imhentai.xxx')}catch{return null}
-  if(u.hostname!=='imhentai.xxx'||!/^\\/gallery\\/\\d+\\/?$/.test(u.pathname)||seen.has(u.href))return null;
+  if(u.hostname!=='imhentai.xxx'||!/^\/gallery\/\d+\/?$/.test(u.pathname)||seen.has(u.href))return null;
   seen.add(u.href);
   let box=a.closest('.gallery,.gallery_item,.thumb,.galleries_container,.ov_item')||a.parentElement;
   for(let n=0;n<5&&box&&!box.querySelector('img');n++)box=box.parentElement;
   const img=box?.querySelector('.inner_thumb img,.th_img img,.image img,img');
   let thumb=img?.getAttribute('data-src')||img?.getAttribute('data-lazy-src')||img?.getAttribute('data-original')||img?.getAttribute('data-thumb')||img?.getAttribute('src')||'';
   if(!thumb&&img?.getAttribute('srcset'))thumb=img.getAttribute('srcset').split(',')[0].trim().split(' ')[0];
-  if(!thumb){const bg=box?.querySelector('[style*="background"]')?.getAttribute('style')||'';thumb=bg.match(/url\\(['"]?(.*?)['"]?\\)/i)?.[1]||''}
+  if(!thumb){const bg=box?.querySelector('[style*="background"]')?.getAttribute('style')||'';thumb=bg.match(/url\(['"]?(.*?)['"]?\)/i)?.[1]||''}
   if(thumb){try{thumb=new URL(thumb,'https://imhentai.xxx').href}catch{thumb=''}}
-  const title=(a.getAttribute('title')||a.textContent||img?.getAttribute('alt')||box?.innerText||'Gallery').replace(/\\s+/g,' ').trim();
+  const title=(a.getAttribute('title')||a.textContent||img?.getAttribute('alt')||box?.innerText||'Gallery').replace(/\s+/g,' ').trim();
   const tags=[...box?.querySelectorAll('.tags a,.tag a,.gallery_tags a')||[]].map(x=>x.textContent.trim()).filter(Boolean);
   return {href:u.href,title,thumb,tags};
  }).filter(Boolean)
@@ -127,7 +127,7 @@ function renderIm(items){
 $('#imApplyFilters').onclick=()=>{imQuery=$('#imTags').value.trim();imCategory=$('#imCategory').value;imLanguage=$('#imLanguage').value;imBrowsePath='';$('#imQuery').value=imQuery;imBrowse(0)};
 $('#imClearFilters').onclick=()=>{imQuery='';imCategory='';imLanguage='';imBrowsePath='';$('#imTags').value='';$('#imQuery').value='';$('#imCategory').value='';$('#imLanguage').value='';imBrowse(0)};
 function renderImTagLinks(doc){
- const links=[...doc.querySelectorAll('a[href]')].filter(a=>/\\/(tag|category|artist|parody|character|language)\\//i.test(a.getAttribute('href')||''));
+  const links=[...doc.querySelectorAll('a[href]')].filter(a=>/\/(tag|category|artist|parody|character|language)\//i.test(a.getAttribute('href')||''));
  const seen=new Set();const items=links.filter(a=>{const href=new URL(a.getAttribute('href'),'https://imhentai.xxx').href;if(seen.has(href))return false;seen.add(href);return true}).slice(0,36);
  $('#imTagLinks').innerHTML=items.map(a=>'<a href="#" data-im-filter="'+encodeURIComponent(a.href)+'">'+esc(a.textContent.trim())+'</a>').join('');
 }
