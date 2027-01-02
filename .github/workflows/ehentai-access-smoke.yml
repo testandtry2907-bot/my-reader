@@ -1,0 +1,44 @@
+name: E-Hentai live access smoke test
+
+on:
+  push:
+    branches:
+      - ehentai-tools-review
+    paths:
+      - ".github/workflows/ehentai-access-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  access-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check the existing live Worker route once
+        shell: bash
+        run: |
+          set +e
+          code=$(curl --silent --show-error --max-time 25 \
+            --output /tmp/ehentai-body.txt \
+            --write-out '%{http_code}' \
+            'https://my-reader-1.testandtry2907.workers.dev/api/ehentai?path=%2F')
+          result=$?
+          echo "WORKER_HTTP_STATUS=${code:-000}"
+          if [ "$result" -ne 0 ]; then
+            echo "REQUEST_ERROR=curl_exit_${result}"
+            exit 1
+          fi
+          if grep -Eqi 'temporarily banned due to an excessive request rate|IP address has been temporarily banned' /tmp/ehentai-body.txt; then
+            echo "EHENTAI_ACCESS=temporarily_banned"
+            exit 2
+          fi
+          if [ "$code" = "200" ]; then
+            echo "EHENTAI_ACCESS=available"
+            grep -Eo '<title>[^<]{1,120}</title>' /tmp/ehentai-body.txt | head -1 || true
+            exit 0
+          fi
+          echo "EHENTAI_ACCESS=not_confirmed"
+          head -c 240 /tmp/ehentai-body.txt || true
+          exit 1
