@@ -365,3 +365,16 @@ def test_listing_fetch_rejects_credentials_and_nonstandard_ports():
     for url in ("https://user@e-hentai.org/", "https://e-hentai.org:444/"):
         with pytest.raises(ValueError, match="canonical HTTPS"):
             fetch_listing(url)
+
+
+def test_d1_export_rejects_incomplete_and_duplicate_gallery_records():
+    import pytest
+    from ehentai_d1_export import export_sql
+    with pytest.raises(ValueError, match="requires gid, token, title, and source_url"):
+        export_sql([{"gid": "1", "token": "aaaaaa", "title": "Missing URL"}])
+    item = normalize_gallery({"gid": 12, "token": "abcdef", "title": "T", "tags": []})
+    with pytest.raises(ValueError, match="Duplicate gallery record"):
+        export_sql([item, item])
+    other = dict(item, token="fedcba")
+    with pytest.raises(ValueError, match="Conflicting gallery tokens"):
+        export_sql([item, other])
