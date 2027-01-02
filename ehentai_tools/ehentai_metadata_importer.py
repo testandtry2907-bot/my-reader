@@ -45,6 +45,20 @@ def normalize_gallery(g):
       "source_url":f"https://e-hentai.org/g/{gid}/{token}/"
     }
 
+def split_by_date_window(records, start_unix):
+    """Separate in-window, older, and undated records without dropping audit evidence."""
+    included, older, undated = [], [], []
+    for record in records:
+        posted = record.get("posted_at")
+        if posted is None:
+            undated.append(record)
+        elif int(posted) >= int(start_unix):
+            included.append(record)
+        else:
+            older.append(record)
+    return {"in_window": included, "older_than_window": older, "undated": undated}
+
+
 def fetch_metadata(gid_tokens, session=None, timeout=20):
     if not gid_tokens:
         return []
