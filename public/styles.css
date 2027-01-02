@@ -8,3 +8,21 @@
 .source-filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.source-filters input,.source-filters select{min-width:0;width:100%;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:11px}.source-filters button{background:var(--accent);color:#17131f}.source-filters .secondary{background:#302b3b;color:var(--ink)}.tag-pills{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0}.tag-pills span{font-size:10px;line-height:1.3;background:#302b3b;color:#d8cafa;border:1px solid #484052;border-radius:20px;padding:4px 7px}
 
 .api-test{margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:12px}.api-test summary{cursor:pointer;font-weight:600}.api-test form{display:grid;gap:8px;margin-top:10px}.api-test input{min-width:0;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:11px}.api-thumb{display:block;max-width:160px;max-height:220px;object-fit:contain;margin:8px 0}
+
+/* IMHentai gallery and iPhone book-style reader */
+.im-cover-placeholder{height:190px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;padding:14px;text-align:center;background:radial-gradient(circle at 25% 20%,#4b3b65,#211d2b 60%,#15141a);color:#cfc2ed;overflow:hidden}
+.im-cover-placeholder span{font-size:10px;letter-spacing:2px;font-weight:800;opacity:.7}
+.im-cover-placeholder b{font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.im-load-more{display:block;width:100%;margin:18px 0;background:#302b3b;border:1px solid #55496c}
+.im-reader-sheet{height:100%;max-height:100%;border-radius:0;padding:calc(env(safe-area-inset-top) + 10px) 12px calc(env(safe-area-inset-bottom) + 10px);display:flex;flex-direction:column;align-items:stretch}
+.im-reader-top,.im-reader-controls{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap}
+.im-reader-top{margin-bottom:8px}
+.im-reader-top span{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.im-reader-sheet h2{font-size:16px;margin:8px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.im-reader-controls{background:#211f29;border:1px solid var(--line);border-radius:13px;padding:7px;margin-bottom:8px}
+.im-reader-controls button{padding:9px 10px;font-size:12px}
+.im-reader-controls label{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--muted)}
+.im-reader-controls select{background:#302b3b;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px}
+#imReaderPages{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;touch-action:pan-y;background:#08080b}
+#imReaderPages img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;user-select:none;-webkit-user-drag:none}
+#imReaderStatus{margin:5px 0 8px;text-align:center}
