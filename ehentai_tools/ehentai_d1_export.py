@@ -1,0 +1,23 @@
+"""Generate parameterized D1 SQL statements from metadata JSON; no network writes."""
+import json, hashlib, time
+
+COLUMNS=("gid","token","title","title_jpn","artist","uploader","category","posted_at","page_count","file_size_bytes","rating","tags_json","source_url","metadata_hash","content_version","permission_status","permission_reference","sync_status","first_seen_at","last_checked_at","updated_at","source_attribution","access_scope")
+
+def export_sql(records, now=None):
+    now=int(now if now is not None else time.time())
+    statements=[]
+    for item in records:
+        row={k:item.get(k) for k in COLUMNS}
+        row.update({"permission_status":"unverified","permission_reference":None,"sync_status":"metadata_only","first_seen_at":now,"last_checked_at":now,"updated_at":now,"source_attribution":"E-Hentai","access_scope":"private"})
+        row["metadata_hash"]=hashlib.sha256(json.dumps(item,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+        columns=",".join(COLUMNS)
+        placeholders=",".join("?" for _ in COLUMNS)
+        updates=",".join(f"{c}=excluded.{c}" for c in COLUMNS if c not in ("gid","first_seen_at","permission_status","permission_reference","sync_status","source_attribution","access_scope"))
+        sql=f"INSERT INTO eh_galleries ({columns}) VALUES ({placeholders}) ON CONFLICT(gid) DO UPDATE SET {updates};"
+        statements.append({"sql":sql,"params":[row[c] for c in COLUMNS]})
+    return statements
+
+def write_jsonl(records,path):
+    with open(path,"w",encoding="utf-8") as f:
+        for record in export_sql(records):
+            f.write(json.dumps(record,ensure_ascii=False)+"\n")
