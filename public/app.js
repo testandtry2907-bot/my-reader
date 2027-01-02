@@ -117,14 +117,31 @@ function parseImRows(doc){
   let u;try{u=new URL(a.getAttribute('href'),'https://imhentai.xxx')}catch{return null}
   if(u.hostname!=='imhentai.xxx'||!/^\/gallery\/\d+\/?$/.test(u.pathname)||seen.has(u.href))return null;
   seen.add(u.href);
-  let box=a.closest('.gallery,.gallery_item,.thumb,.galleries_container,.ov_item')||a.parentElement;
-  for(let n=0;n<5&&box&&!box.querySelector('img');n++)box=box.parentElement;
-  const img=box?.querySelector('.inner_thumb img,.th_img img,.image img,img');
-  let thumb=img?.getAttribute('data-src')||img?.getAttribute('data-lazy-src')||img?.getAttribute('data-original')||img?.getAttribute('data-thumb')||img?.getAttribute('src')||'';
-  if(!thumb&&img?.getAttribute('srcset'))thumb=img.getAttribute('srcset').split(',')[0].trim().split(' ')[0];
-  if(!thumb){const bg=box?.querySelector('[style*="background"]')?.getAttribute('style')||'';thumb=bg.match(/url\(['"]?(.*?)['"]?\)/i)?.[1]||''}
-  if(thumb){try{thumb=new URL(thumb,'https://imhentai.xxx').href}catch{thumb=''}}
-  const title=(a.getAttribute('title')||a.textContent||img?.getAttribute('alt')||box?.innerText||'Gallery').replace(/\s+/g,' ').trim();
+  let box=a.closest('article,.gallery,.gallery_item,.thumb,.ov_item,[class*="gallery"]')||a.parentElement;
+  if(!box||!box.querySelector('img')){
+   let p=a.parentElement;
+   for(let n=0;n<4&&p;n++,p=p.parentElement){if(p.querySelector('img')){box=p;break}}
+  }
+  const candidates=[...(box?.querySelectorAll('img')||[])].map(img=>{
+   const raw=img.getAttribute('data-src')||img.getAttribute('data-lazy-src')||img.getAttribute('data-original')||img.getAttribute('data-thumb')||img.getAttribute('src')||(img.getAttribute('srcset')||'').split(',')[0].trim().split(/\s+/)[0]||'';
+   let url='';try{url=new URL(raw,'https://imhentai.xxx').href}catch{}
+   const hint=((img.className||'')+' '+(img.id||'')+' '+raw+' '+(img.alt||'')).toLowerCase();
+   const w=Number(img.getAttribute('width')||img.naturalWidth||0),h=Number(img.getAttribute('height')||img.naturalHeight||0);
+   let score=0;
+   if(url)score+=4;
+   if(/thumb|cover|gallery|preview/.test(hint))score+=12;
+   if(w>=100||h>=100)score+=5;
+   if(/flag|language|country|icon|logo|avatar|emoji|category|badge|sprite/.test(hint))score-=30;
+   if(/\.(svg|gif)([?#]|$)/i.test(url))score-=8;
+   if(/data:image|placeholder|blank\./i.test(url))score-=20;
+   return {url,score};
+  }).filter(x=>x.url).sort((x,y)=>y.score-x.score);
+  let thumb=candidates[0]?.score>0?candidates[0].url:'';
+  if(!thumb){
+   const styled=[...(box?.querySelectorAll('[style*="background"]')||[])].map(el=>(el.getAttribute('style')||'').match(/url\(['"]?(.*?)['"]?\)/i)?.[1]).filter(Boolean);
+   for(const raw of styled){try{const candidate=new URL(raw,'https://imhentai.xxx');if(!/flag|icon|logo|sprite/i.test(candidate.href)){thumb=candidate.href;break}}catch{}}
+  }
+  const title=(a.getAttribute('title')||a.textContent||box?.querySelector('h2,h3,.title')?.textContent||'Gallery').replace(/\s+/g,' ').trim();
   const tags=[...box?.querySelectorAll('.tags a,.tag a,.gallery_tags a')||[]].map(x=>x.textContent.trim()).filter(Boolean);
   return {href:u.href,title,thumb,tags};
  }).filter(Boolean)
