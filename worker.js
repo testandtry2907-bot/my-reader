@@ -47,6 +47,65 @@ export default {
       return new Response(upstream.body, { status: upstream.status, headers });
     }
 
+    if (url.pathname === "/api/eh-catalog") {
+      // D1 is optional during local development; fail clearly until the binding is provisioned.
+      if (!env.EH_CATALOG) {
+        return Response.json({ error: "E-Hentai catalogue database is not configured" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+      }
+      if (request.method === "GET") {
+        const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit") || 30)));
+        const q = (url.searchParams.get("q") || "").trim().slice(0, 120);
+        const gid = (url.searchParams.get("gid") || "").trim();
+        if (gid && !/^\\d+$/.test(gid)) return Response.json({ error: "Invalid gallery ID" }, { status: 400 });
+        let result;
+        if (gid) {
+          result = await env.EH_CATALOG.prepare(
+            "SELECT gid, token, title, title_jpn, artist, uploader, category, posted_at, page_count, file_size_bytes, rating, tags_json, source_url, permission_status, sync_status, source_attribution, access_scope, updated_at FROM eh_galleries WHERE gid = ? AND access_scope = 'private' LIMIT 1"
+          ).bind(gid).all();
+        } else if (q) {
+          const pattern = "%" + q.replace(/[\\\\%_]/g, "\\    if (url.pathname === "/api/eh-api") {") + "%";
+          result = await env.EH_CATALOG.prepare(
+            "SELECT gid, token, title, title_jpn, artist, uploader, category, posted_at, page_count, file_size_bytes, rating, tags_json, source_url, permission_status, sync_status, source_attribution, access_scope, updated_at FROM eh_galleries WHERE access_scope = 'private' AND (title LIKE ? ESCAPE '\\\\' OR artist LIKE ? ESCAPE '\\\\' OR uploader LIKE ? ESCAPE '\\\\') ORDER BY posted_at DESC LIMIT ?"
+          ).bind(pattern, pattern, pattern, limit).all();
+        } else {
+          result = await env.EH_CATALOG.prepare(
+            "SELECT gid, token, title, title_jpn, artist, uploader, category, posted_at, page_count, file_size_bytes, rating, tags_json, source_url, permission_status, sync_status, source_attribution, access_scope, updated_at FROM eh_galleries WHERE access_scope = 'private' ORDER BY posted_at DESC LIMIT ?"
+          ).bind(limit).all();
+        }
+        return Response.json({ galleries: result.results || [] }, { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+      }
+      if (request.method !== "POST") {
+        return new Response("GET or POST required", { status: 405, headers: { "Allow": "GET, POST" } });
+      }
+      const adminToken = env.EH_CATALOG_ADMIN_TOKEN;
+      const suppliedToken = request.headers.get("Authorization") || "";
+      if (!adminToken || suppliedToken !== "Bearer " + adminToken) {
+        return Response.json({ error: "Unauthorized" }, { status: 401, headers: { "Cache-Control": "no-store" } });
+      }
+      let item;
+      try { item = await request.json(); } catch { return Response.json({ error: "Invalid JSON" }, { status: 400 }); }
+      if (!item || typeof item !== "object" || Array.isArray(item)) return Response.json({ error: "A gallery metadata object is required" }, { status: 400 });
+      const gid = String(item.gid || "").trim();
+      const token = String(item.token || "").trim();
+      const title = String(item.title || "").trim();
+      const sourceUrl = String(item.source_url || "").trim();
+      if (!/^\\d+$/.test(gid) || !/^[0-9a-f]+$/i.test(token) || !title || sourceUrl !== "https://e-hentai.org/g/" + gid + "/" + token + "/") {
+        return Response.json({ error: "Invalid canonical E-Hentai gallery metadata" }, { status: 400 });
+      }
+      const now = Math.floor(Date.now() / 1000);
+      const tags = Array.isArray(item.tags) ? JSON.stringify(item.tags.slice(0, 500).map(x => String(x).slice(0, 200))) : "[]";
+      await env.EH_CATALOG.prepare(
+        "INSERT INTO eh_galleries (gid, token, title, title_jpn, artist, uploader, category, posted_at, page_count, file_size_bytes, rating, tags_json, source_url, permission_status, sync_status, first_seen_at, last_checked_at, updated_at, source_attribution, access_scope) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unverified', 'metadata_only', ?, ?, ?, 'E-Hentai', 'private') ON CONFLICT(gid) DO UPDATE SET token=excluded.token, title=excluded.title, title_jpn=excluded.title_jpn, artist=excluded.artist, uploader=excluded.uploader, category=excluded.category, posted_at=excluded.posted_at, page_count=excluded.page_count, file_size_bytes=excluded.file_size_bytes, rating=excluded.rating, tags_json=excluded.tags_json, source_url=excluded.source_url, last_checked_at=excluded.last_checked_at, updated_at=excluded.updated_at"
+      ).bind(
+        gid, token, title, item.title_jpn || null, item.artist || null, item.uploader || null, item.category || null,
+        Number.isFinite(Number(item.posted_at)) ? Number(item.posted_at) : null,
+        Number.isFinite(Number(item.page_count)) ? Number(item.page_count) : null,
+        Number.isFinite(Number(item.file_size_bytes)) ? Number(item.file_size_bytes) : null,
+        Number.isFinite(Number(item.rating)) ? Number(item.rating) : null, tags, sourceUrl, now, now, now
+      ).run();
+      return Response.json({ ok: true, gid }, { headers: { "Cache-Control": "no-store" } });
+    }
+
     if (url.pathname === "/api/eh-api") {
       if (request.method !== "POST") {
         return new Response("POST JSON required", { status: 405, headers: { "Allow": "POST" } });
