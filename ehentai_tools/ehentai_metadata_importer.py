@@ -106,3 +106,88 @@ def coverage_audit(discovery, date_buckets):
             "Undated metadata cannot be assigned confidently to the requested date window."
         ]
     }
+
+
+def _load_checkpoint(path):
+    """Load a resumable metadata checkpoint; an absent file starts a fresh run."""
+    import json
+    from pathlib import Path
+    target = Path(path)
+    if not target.exists():
+        return {"completed_pairs": [], "records": {}, "missing_pairs": []}
+    data = json.loads(target.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("Checkpoint must contain a JSON object")
+    for key in ("completed_pairs", "records", "missing_pairs"):
+        if key not in data:
+            data[key] = [] if key != "records" else {}
+    if not isinstance(data["completed_pairs"], list) or not isinstance(data["records"], dict) or not isinstance(data["missing_pairs"], list):
+        raise ValueError("Checkpoint has an invalid structure")
+    return data
+
+
+def _save_checkpoint(path, data):
+    """Atomically replace the checkpoint so an interrupted write won't corrupt it."""
+    import json
+    import os
+    from pathlib import Path
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_name(target.name + ".tmp")
+    temporary.write_text(json.dumps(data, ensure_ascii=False, sort_keys=True, indent=2), encoding="utf-8")
+    os.replace(temporary, target)
+
+
+def import_urls_resumable(urls, checkpoint_path, session=None, batch_size=25, timeout=20):
+    """Import metadata in API batches and persist progress after each successful batch.
+
+    Restricted responses stop the run and preserve the checkpoint. The function
+    never retries a restricted request or attempts to evade access controls.
+    """
+    pairs = []
+    for url in urls:
+        pair = parse_gallery_url(url)
+        if pair not in pairs:
+            pairs.append(pair)
+
+    state = _load_checkpoint(checkpoint_path)
+    completed = {tuple(x) for x in state["completed_pairs"]}
+    records = state["records"]
+    missing = {tuple(x) for x in state["missing_pairs"]}
+    pending = [pair for pair in pairs if tuple(pair) not in completed]
+
+    for batch in chunks(pending, batch_size):
+        try:
+            returned = fetch_metadata(batch, session=session, timeout=timeout)
+        except AccessRestricted as exc:
+            _save_checkpoint(checkpoint_path, state)
+            return {
+                "status": "restricted",
+                "records": list(records.values()),
+                "missing_pairs": [list(x) for x in sorted(missing)],
+                "remaining_pairs": len(pending) - len(completed.intersection(tuple(x) for x in pending)),
+                "message": str(exc),
+            }
+
+        returned_by_gid = {str(item["gid"]): item for item in returned}
+        for gid, token in batch:
+            key = (str(gid), str(token))
+            item = returned_by_gid.get(str(gid))
+            if item is None:
+                missing.add(key)
+            else:
+                records[str(gid)] = item
+                missing.discard(key)
+            completed.add(key)
+        state["completed_pairs"] = [list(x) for x in sorted(completed)]
+        state["records"] = records
+        state["missing_pairs"] = [list(x) for x in sorted(missing)]
+        _save_checkpoint(checkpoint_path, state)
+
+    return {
+        "status": "completed",
+        "records": list(records.values()),
+        "missing_pairs": [list(x) for x in sorted(missing)],
+        "remaining_pairs": 0,
+        "message": None,
+    }
