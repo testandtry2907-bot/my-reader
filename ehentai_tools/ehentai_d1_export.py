@@ -19,7 +19,7 @@ def export_sql(records, now=None):
         if not gid.isdigit():
             raise ValueError("Export record requires a numeric gid")
         if not re.fullmatch(r"[0-9a-fA-F]+", token):
-            raise ValueError("Export record token must be hexadecimal")
+            raise ValueError("Export record requires a hexadecimal token")
         if gid in seen_gids:
             if seen_gids[gid] != token:
                 raise ValueError(f"Conflicting gallery tokens for gid {gid}")
