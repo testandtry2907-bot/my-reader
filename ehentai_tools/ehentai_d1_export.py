@@ -27,7 +27,7 @@ def write_jsonl(records,path):
     try:
         with open(temporary,"w",encoding="utf-8") as f:
             for record in export_sql(records):
-                f.write(json.dumps(record,ensure_ascii=False)+"\\n")
+                f.write(json.dumps(record,ensure_ascii=False)+chr(10))
             f.flush()
             os.fsync(f.fileno())
         os.replace(temporary,target)
