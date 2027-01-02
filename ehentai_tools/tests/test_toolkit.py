@@ -175,3 +175,56 @@ def test_coverage_audit_keeps_resume_url_when_partial():
     assert report["status"] == "partial"
     assert report["resume_url"] == "https://e-hentai.org/?page=51"
     assert report["historical_complete"] is False
+
+
+def test_resumable_import_saves_progress_and_resumes(tmp_path):
+    from ehentai_metadata_importer import import_urls_resumable
+
+    class Response:
+        def __init__(self, status, payload=None):
+            self.status_code = status
+            self.payload = payload or {}
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise RuntimeError("HTTP error")
+        def json(self):
+            return self.payload
+
+    class FirstSession:
+        def __init__(self):
+            self.calls = 0
+        def post(self, *args, **kwargs):
+            self.calls += 1
+            if self.calls == 1:
+                return Response(200, {"gmetadata": [
+                    {"gid": 1, "token": "aaaaaa", "title": "One", "tags": []}
+                ]})
+            return Response(429)
+
+    urls = [
+        "https://e-hentai.org/g/1/aaaaaa/",
+        "https://e-hentai.org/g/2/bbbbbb/",
+    ]
+    checkpoint = tmp_path / "state" / "import.json"
+    first = import_urls_resumable(urls, checkpoint, session=FirstSession(), batch_size=1)
+    assert first["status"] == "restricted"
+    assert len(first["records"]) == 1
+    assert first["remaining_pairs"] == 1
+    saved = json.loads(checkpoint.read_text(encoding="utf-8"))
+    assert saved["completed_pairs"] == [["1", "aaaaaa"]]
+
+    class ResumeSession:
+        calls = 0
+        def post(self, *args, **kwargs):
+            self.calls += 1
+            assert self.calls == 1
+            return Response(200, {"gmetadata": [
+                {"gid": 2, "token": "bbbbbb", "title": "Two", "tags": []}
+            ]})
+
+    resumed_session = ResumeSession()
+    second = import_urls_resumable(urls, checkpoint, session=resumed_session, batch_size=1)
+    assert second["status"] == "completed"
+    assert [x["gid"] for x in second["records"]] == ["1", "2"]
+    assert second["remaining_pairs"] == 0
+    assert resumed_session.calls == 1
