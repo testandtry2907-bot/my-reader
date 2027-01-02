@@ -56,16 +56,16 @@ export default {
         const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit") || 30)));
         const q = (url.searchParams.get("q") || "").trim().slice(0, 120);
         const gid = (url.searchParams.get("gid") || "").trim();
-        if (gid && !/^\\d+$/.test(gid)) return Response.json({ error: "Invalid gallery ID" }, { status: 400 });
+        if (gid && !/^\d+$/.test(gid)) return Response.json({ error: "Invalid gallery ID" }, { status: 400 });
         let result;
         if (gid) {
           result = await env.EH_CATALOG.prepare(
             "SELECT gid, token, title, title_jpn, artist, uploader, category, posted_at, page_count, file_size_bytes, rating, tags_json, source_url, permission_status, sync_status, source_attribution, access_scope, updated_at FROM eh_galleries WHERE gid = ? AND access_scope = 'private' LIMIT 1"
           ).bind(gid).all();
         } else if (q) {
-          const pattern = "%" + q.replace(/[\\\\%_]/g, "\\    if (url.pathname === "/api/eh-api") {") + "%";
+          const pattern = "%" + q.replace(/[\\%_]/g, "\\$&") + "%";
           result = await env.EH_CATALOG.prepare(
-            "SELECT gid, token, title, title_jpn, artist, uploader, category, posted_at, page_count, file_size_bytes, rating, tags_json, source_url, permission_status, sync_status, source_attribution, access_scope, updated_at FROM eh_galleries WHERE access_scope = 'private' AND (title LIKE ? ESCAPE '\\\\' OR artist LIKE ? ESCAPE '\\\\' OR uploader LIKE ? ESCAPE '\\\\') ORDER BY posted_at DESC LIMIT ?"
+            "SELECT gid, token, title, title_jpn, artist, uploader, category, posted_at, page_count, file_size_bytes, rating, tags_json, source_url, permission_status, sync_status, source_attribution, access_scope, updated_at FROM eh_galleries WHERE access_scope = 'private' AND (title LIKE ? ESCAPE '\\' OR artist LIKE ? ESCAPE '\\' OR uploader LIKE ? ESCAPE '\\') ORDER BY posted_at DESC LIMIT ?"
           ).bind(pattern, pattern, pattern, limit).all();
         } else {
           result = await env.EH_CATALOG.prepare(
@@ -89,7 +89,7 @@ export default {
       const token = String(item.token || "").trim();
       const title = String(item.title || "").trim();
       const sourceUrl = String(item.source_url || "").trim();
-      if (!/^\\d+$/.test(gid) || !/^[0-9a-f]+$/i.test(token) || !title || sourceUrl !== "https://e-hentai.org/g/" + gid + "/" + token + "/") {
+      if (!/^\d+$/.test(gid) || !/^[0-9a-f]+$/i.test(token) || !title || sourceUrl !== "https://e-hentai.org/g/" + gid + "/" + token + "/") {
         return Response.json({ error: "Invalid canonical E-Hentai gallery metadata" }, { status: 400 });
       }
       const now = Math.floor(Date.now() / 1000);
