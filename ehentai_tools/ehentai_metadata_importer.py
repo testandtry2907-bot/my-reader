@@ -156,6 +156,7 @@ def import_urls_resumable(urls, checkpoint_path, session=None, batch_size=25, ti
     missing = {tuple(x) for x in state["missing_pairs"]}
     pending = [pair for pair in pairs if tuple(pair) not in completed]
 
+    processed = 0
     for batch in chunks(pending, batch_size):
         try:
             returned = fetch_metadata(batch, session=session, timeout=timeout)
@@ -165,7 +166,7 @@ def import_urls_resumable(urls, checkpoint_path, session=None, batch_size=25, ti
                 "status": "restricted",
                 "records": list(records.values()),
                 "missing_pairs": [list(x) for x in sorted(missing)],
-                "remaining_pairs": len(pending) - len(completed.intersection(tuple(x) for x in pending)),
+                "remaining_pairs": len(pending) - processed,
                 "message": str(exc),
             }
 
@@ -183,6 +184,7 @@ def import_urls_resumable(urls, checkpoint_path, session=None, batch_size=25, ti
         state["records"] = records
         state["missing_pairs"] = [list(x) for x in sorted(missing)]
         _save_checkpoint(checkpoint_path, state)
+        processed += len(batch)
 
     return {
         "status": "completed",
