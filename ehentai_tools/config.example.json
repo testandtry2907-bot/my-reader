@@ -1,0 +1,8 @@
+{
+  "base_url": "https://e-hentai.org",
+  "start_date_utc": "2025-01-02T00:00:00Z",
+  "max_listing_pages_per_run": 50,
+  "gdata_batch_size": 25,
+  "request_timeout_seconds": 20,
+  "user_agent": "MyReaderMetadataResearch/1.0 (personal metadata catalogue)"
+}

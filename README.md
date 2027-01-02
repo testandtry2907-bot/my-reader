@@ -23,3 +23,22 @@ Favorites and history are stored in browser localStorage.
 - The planned catalogue is private to the My Reader owner by default; do not expose stored files publicly.
 - Source attribution and private access are transparency/access controls only. They do not grant permission to reproduce or store copyrighted gallery images. Full-page storage remains disabled unless the relevant rights or permission are verified.
 - The IMHentai pipeline is separate and must not be changed by E-Hentai sync work.
+
+## E-Hentai D1 catalogue API (review branch)
+
+The Worker exposes a private metadata catalogue at `/api/eh-catalog` when the D1 binding is configured:
+- `GET /api/eh-catalog?limit=30` lists private catalogue metadata (maximum 100 rows).
+- `GET /api/eh-catalog?q=artist-or-title` searches title, artist, and uploader.
+- `GET /api/eh-catalog?gid=12345` looks up one gallery.
+- `POST /api/eh-catalog` upserts one metadata-only record and requires `Authorization: Bearer <EH_CATALOG_ADMIN_TOKEN>`.
+
+Required Worker binding and secret:
+
+```toml
+[[d1_databases]]
+binding = "EH_CATALOG"
+database_name = "my-reader-ehentai-catalog"
+database_id = "<YOUR_CLOUDFLARE_D1_DATABASE_ID>"
+```
+
+Set the Worker secret `EH_CATALOG_ADMIN_TOKEN` to a long random value. Do not commit the real database ID or secret. Apply migrations in order with Wrangler: `wrangler d1 migrations apply my-reader-ehentai-catalog --remote`. Until the D1 database is created, the binding is added, both migrations are applied, and the secret is configured, the API intentionally returns HTTP 503 (or 401 for an unauthenticated write). This review branch is not deployed to the live Worker.

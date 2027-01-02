@@ -1,7 +1,7 @@
 name: Validate My Reader
 on:
   push:
-    branches: [main]
+    branches: [main, ehentai-tools-review]
   pull_request:
 jobs:
   syntax:
@@ -12,4 +12,4 @@ jobs:
         with:
           node-version: 22
       - name: Check application JavaScript
-        run: node --check public/app.js && node --check functions/api/mangadex.js && node --check functions/api/md-image.js
+        run: node --check worker.js && node --check public/app.js && node --check functions/api/mangadex.js && node --check functions/api/md-image.js

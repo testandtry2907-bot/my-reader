@@ -5,3 +5,8 @@ compatibility_date = "2026-12-31"
 [assets]
 directory = "./public"
 binding = "ASSETS"
+
+[[d1_databases]]
+binding = "EH_CATALOG"
+database_name = "my-reader-ehentai-catalog"
+database_id = "aeb77427-6310-4077-a3ac-b79068b5a461"
