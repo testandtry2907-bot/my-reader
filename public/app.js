@@ -263,5 +263,5 @@ $('#closeImReader').addEventListener('click',e=>{e.preventDefault();e.stopPropag
 
 function drawSaved(){$('#favoriteGrid').innerHTML=favorites.map(g=>'<article class="card"><div><b>'+esc(g.title)+'</b><p>'+esc(g.meta)+'</p><a class="eh-open" href="'+esc(g.href)+'" target="_blank" rel="noopener">Open gallery ↗</a></div></article>').join('')||'<p>No favorites saved.</p>'}
 function drawHistory(){$('#historyList').innerHTML=history.map(g=>'<p><a class="eh-open" href="'+esc(g.href)+'" target="_blank" rel="noopener">'+esc(g.title)+'</a></p>').join('')||'<p>No reading history yet.</p>'}
-browse(0);
+status('Tap Latest galleries to load E-Hentai. This avoids sending a request every time My Reader opens.');
 })();
