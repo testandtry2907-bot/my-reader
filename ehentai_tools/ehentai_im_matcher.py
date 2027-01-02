@@ -14,7 +14,7 @@ def match_candidate(eh, im_records, min_title_length=5):
         return {"status":"insufficient_metadata","candidate":None,"auto_merge_allowed":False}
     candidates=[]
     for im in im_records:
-        if normalize_text(im.get("source"))!="imhentai.xxx":
+        if normalize_text(im.get("source"))!="imhentai xxx":
             continue
         if normalize_text(im.get("title"))!=title or normalize_text(im.get("artist"))!=artist:
             continue
