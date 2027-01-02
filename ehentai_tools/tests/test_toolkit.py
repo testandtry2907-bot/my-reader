@@ -2,7 +2,7 @@ import json, sqlite3, sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from ehentai_discovery import canonical_gallery_url, parse_listing, discover
-from ehentai_metadata_importer import chunks, extract_artist, normalize_gallery, split_by_date_window
+from ehentai_metadata_importer import chunks, extract_artist, normalize_gallery, split_by_date_window, coverage_audit
 from ehentai_im_matcher import match_candidate
 from ehentai_d1_export import export_sql
 
@@ -142,3 +142,36 @@ def test_metadata_api_stops_on_rate_limit_without_retry():
     with pytest.raises(AccessRestricted, match="stop without retry evasion"):
         fetch_metadata([[1, "abcdef"]], session=session)
     assert session.calls == 1
+
+def test_coverage_audit_never_claims_historical_completeness():
+    from types import SimpleNamespace
+    discovery = SimpleNamespace(
+        pages_read=4,
+        pagination_exhausted=True,
+        next_url=None,
+    )
+    buckets = {
+        "in_window": [{"gid": "1"}],
+        "older_than_window": [{"gid": "2"}],
+        "undated": [{"gid": "3"}],
+    }
+    report = coverage_audit(discovery, buckets)
+    assert report["status"] == "pagination_exhausted_unverified"
+    assert report["pagination_exhausted"] is True
+    assert report["in_window_count"] == 1
+    assert report["older_than_window_count"] == 1
+    assert report["undated_count"] == 1
+    assert report["historical_complete"] is False
+    assert report["resume_url"] is None
+
+def test_coverage_audit_keeps_resume_url_when_partial():
+    from types import SimpleNamespace
+    discovery = SimpleNamespace(
+        pages_read=50,
+        pagination_exhausted=False,
+        next_url="https://e-hentai.org/?page=51",
+    )
+    report = coverage_audit(discovery, {"in_window": [], "older_than_window": [], "undated": []})
+    assert report["status"] == "partial"
+    assert report["resume_url"] == "https://e-hentai.org/?page=51"
+    assert report["historical_complete"] is False
