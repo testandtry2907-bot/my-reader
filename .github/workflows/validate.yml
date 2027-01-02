@@ -1,7 +1,7 @@
 name: Validate My Reader
 on:
   push:
-    branches: [main]
+    branches: [main, ehentai-tools-review]
   pull_request:
 jobs:
   syntax:
