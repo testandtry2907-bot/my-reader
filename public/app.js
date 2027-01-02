@@ -1,7 +1,7 @@
 (()=>{'use strict';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const EH='/api/ehentai?path=',EHIMG='/api/eh-image?url=',IM='/api/imhentai?path=',IMIMG='/api/im-image?url=';
-let page=0,query='',busy=false,ehTags='',ehCategory='',ehLanguage='',imPage=0,imQuery='',imBusy=false,imCategory='',imLanguage='',imBrowsePath='',imItems=[],imReaderItems=[],imReaderIndex=0,imAutoTimer=null;
+let page=0,query='',busy=false,ehTags='',ehCategory='',ehLanguage='',imPage=0,imQuery='',imBusy=false,imCategory='',imLanguage='',imBrowsePath='',imItems=[],imReaderItems=[],imReaderIndex=0,imAutoTimer=null,imSavedScrollY=0,imReaderOpen=false;
 let favorites=JSON.parse(localStorage.getItem('mr-eh-favorites')||'[]');
 let history=JSON.parse(localStorage.getItem('mr-eh-history')||'[]');
 const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -198,7 +198,7 @@ async function imOpen(url){
   const server=ranges.find(([max])=>galleryId<=max)?.[1]||'m11',ext={j:'.jpg',p:'.png',b:'.bmp',g:'.gif',w:'.webp'};
   const pages=Object.entries(manifest).map(([k,v])=>'https://'+server+'.imhentai.xxx/'+String(dir).split('/').map(encodeURIComponent).join('/')+'/'+String(gid).split('/').map(encodeURIComponent).join('/')+'/'+encodeURIComponent(k+(ext[String(v).split(',')[0]]||'.jpg')));
   if(!pages.length)throw Error('No pages found.');
-  imReaderItems=pages;imReaderIndex=0;$('#imReaderTitle').textContent=title;$('#imReader').hidden=false;imShowPage();
+  imReaderItems=pages;imReaderIndex=0;$('#imReaderTitle').textContent=title;imEnterReader();imShowPage();
  }catch(e){imStatus(e.message)}
 }
 function imShowPage(){const src=imReaderItems[imReaderIndex];if(!src)return;$('#imReaderPages').innerHTML='<img src="'+IMIMG+encodeURIComponent(src)+'" alt="Page '+(imReaderIndex+1)+' of '+imReaderItems.length+'">';$('#imReaderCounter').textContent=(imReaderIndex+1)+' / '+imReaderItems.length;$('#imReaderPrev').disabled=imReaderIndex===0;$('#imReaderNext').disabled=imReaderIndex>=imReaderItems.length-1}
@@ -208,8 +208,11 @@ $('#imReaderPrev').onclick=()=>imStep(-1);$('#imReaderNext').onclick=()=>imStep(
 $('#imAuto').onclick=()=>{if(imAutoTimer){imStopAuto();return}const seconds=Math.max(1,Number($('#imAutoSeconds').value)||5);$('#imAuto').textContent='Stop auto';imAutoTimer=setInterval(()=>imStep(1),seconds*1000)};
 $('#imReaderPages').addEventListener('touchstart',e=>{window.__imTouchX=e.changedTouches[0].screenX},{passive:true});
 $('#imReaderPages').addEventListener('touchend',e=>{const dx=e.changedTouches[0].screenX-(window.__imTouchX||0);if(Math.abs(dx)>45)imStep(dx<0?1:-1)},{passive:true});
-document.addEventListener('keydown',e=>{if($('#imReader').hidden)return;if(e.key==='ArrowRight'||e.key===' ')imStep(1);if(e.key==='ArrowLeft')imStep(-1);if(e.key==='Escape'){imStopAuto();$('#imReader').hidden=true}});
-$('#closeImReader').onclick=()=>{imStopAuto();$('#imReader').hidden=true};
+function imEnterReader(){if(imReaderOpen)return;imSavedScrollY=window.scrollY||window.pageYOffset||0;imReaderOpen=true;document.body.classList.add('im-reading');document.body.style.position='fixed';document.body.style.top=(-imSavedScrollY)+'px';document.body.style.left='0';document.body.style.right='0';document.body.style.width='100%';$('#imReader').hidden=false;history.pushState({imReader:true},'','#im-reader');}
+function imExitReader(fromPop=false){if(!imReaderOpen)return;imStopAuto();imReaderOpen=false;$('#imReader').hidden=true;document.body.classList.remove('im-reading');document.body.style.position='';document.body.style.top='';document.body.style.left='';document.body.style.right='';document.body.style.width='';window.scrollTo(0,imSavedScrollY);if(!fromPop&&location.hash==='#im-reader')history.back();}
+window.addEventListener('popstate',()=>{if(imReaderOpen)imExitReader(true)});
+document.addEventListener('keydown',e=>{if(!imReaderOpen)return;if(e.key==='ArrowRight'||e.key===' ')imStep(1);if(e.key==='ArrowLeft')imStep(-1);if(e.key==='Escape')imExitReader()});
+$('#closeImReader').onclick=()=>imExitReader();
 
 function drawSaved(){$('#favoriteGrid').innerHTML=favorites.map(g=>'<article class="card"><div><b>'+esc(g.title)+'</b><p>'+esc(g.meta)+'</p><a class="eh-open" href="'+esc(g.href)+'" target="_blank" rel="noopener">Open gallery ↗</a></div></article>').join('')||'<p>No favorites saved.</p>'}
 function drawHistory(){$('#historyList').innerHTML=history.map(g=>'<p><a class="eh-open" href="'+esc(g.href)+'" target="_blank" rel="noopener">'+esc(g.title)+'</a></p>').join('')||'<p>No reading history yet.</p>'}
