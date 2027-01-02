@@ -31,17 +31,15 @@ def canonical_gallery_url(url: str) -> str | None:
     return f"{BASE}/g/{m.group(1)}/{m.group(2)}/"
 
 def fetch_listing(url: str, session=None, timeout=20, user_agent="MyReaderMetadataResearch/1.0") -> str:
-    p = urlparse(url)
-    if p.scheme != "https" or p.hostname != "e-hentai.org":
+    if not _is_canonical_listing_url(url):
         raise ValueError("Only canonical HTTPS E-Hentai listing URLs are allowed")
     client = session or requests.Session()
     response = client.get(url, timeout=timeout, headers={"User-Agent": user_agent})
     if response.status_code in (403, 429, 503, 509):
         raise AccessRestricted(f"E-Hentai access restricted (HTTP {response.status_code}); stop and resume only when access returns.")
     response.raise_for_status()
-    final = urlparse(response.url)
-    if final.scheme != "https" or final.hostname != "e-hentai.org":
-        raise ValueError("Refusing redirect outside e-hentai.org")
+    if not _is_canonical_listing_url(response.url):
+        raise ValueError("Refusing redirect outside canonical e-hentai.org")
     return response.text
 
 def parse_listing(html: str, base_url=BASE):
@@ -59,7 +57,7 @@ def parse_listing(html: str, base_url=BASE):
         if node and node.get("href"):
             candidate=urljoin(normalized_base,node["href"])
             p=urlparse(candidate)
-            if p.scheme=="https" and p.hostname=="e-hentai.org":
+            if _is_canonical_listing_url(candidate):
                 next_url=candidate
                 break
     if next_url is None:
@@ -68,7 +66,7 @@ def parse_listing(html: str, base_url=BASE):
             if label in ("next", "next >", "next »", ">"):
                 candidate=urljoin(normalized_base,a["href"])
                 p=urlparse(candidate)
-                if p.scheme=="https" and p.hostname=="e-hentai.org":
+                if _is_canonical_listing_url(candidate):
                     next_url=candidate
                     break
     return found,next_url
@@ -86,8 +84,12 @@ def posted_date_from_gallery(html: str):
     return None
 
 def discover(start_url: str, start_date_utc: datetime, max_pages=50, fetcher=fetch_listing):
-    if start_date_utc.tzinfo is None:
+    if start_date_utc.tzinfo is None or start_date_utc.utcoffset() is None:
         raise ValueError("start_date_utc must be timezone-aware")
+    if not _is_canonical_listing_url(start_url):
+        raise ValueError("start_url must be a canonical HTTPS E-Hentai listing URL")
+    if not isinstance(max_pages, int) or isinstance(max_pages, bool) or max_pages < 1:
+        raise ValueError("max_pages must be a positive integer")
     current=start_url
     seen_pages=set()
     galleries=[]
