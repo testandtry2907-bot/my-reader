@@ -30,6 +30,15 @@ def extract_artist(tags):
                 artists.append(name)
     return ", ".join(artists) or None
 
+def _optional_number(value, cast):
+    """Parse optional API numeric fields without aborting an entire batch."""
+    if value in (None, ""):
+        return None
+    try:
+        return cast(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+
 def normalize_gallery(g):
     gid=str(g["gid"])
     token=str(g["token"])
@@ -38,9 +47,9 @@ def normalize_gallery(g):
       "gid":gid,"token":token,"title":g.get("title") or f"Gallery {gid}",
       "title_jpn":g.get("title_jpn") or None,"artist":extract_artist(g.get("tags")),
       "uploader":g.get("uploader") or None,"category":g.get("category") or None,
-      "posted_at":int(posted) if posted is not None else None,
-      "page_count":int(g["filecount"]) if g.get("filecount") is not None else None,
-      "file_size_bytes":None,"rating":float(g["rating"]) if g.get("rating") is not None else None,
+      "posted_at":_optional_number(posted, int),
+      "page_count":_optional_number(g.get("filecount"), int),
+      "file_size_bytes":None,"rating":_optional_number(g.get("rating"), float),
       "tags_json":__import__("json").dumps(g.get("tags") or [],ensure_ascii=False),
       "source_url":f"https://e-hentai.org/g/{gid}/{token}/"
     }
@@ -174,7 +183,8 @@ def import_urls_resumable(urls, checkpoint_path, session=None, batch_size=25, ti
         for gid, token in batch:
             key = (str(gid), str(token))
             item = returned_by_gid.get(str(gid))
-            if item is None:
+            if item is None or str(item.get("token")) != str(token):
+                # A gid alone is not enough: reject stale or mismatched gallery tokens.
                 missing.add(key)
             else:
                 records[str(gid)] = item
