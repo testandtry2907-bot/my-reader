@@ -64,7 +64,7 @@ def parse_listing(html: str, base_url=BASE):
         for a in soup.find_all("a", href=True):
             label=" ".join(a.get_text(" ",strip=True).lower().split())
             if label in ("next", "next >", "next »", ">"):
-                candidate=urljoin(base_url,a["href"])
+                candidate=urljoin(base_url.rstrip("/") + "/",a["href"])
                 p=urlparse(candidate)
                 if p.scheme=="https" and p.hostname=="e-hentai.org":
                     next_url=candidate
