@@ -375,7 +375,7 @@ def test_d1_export_rejects_incomplete_and_duplicate_gallery_records():
     item = normalize_gallery({"gid": 12, "token": "abcdef", "title": "T", "tags": []})
     with pytest.raises(ValueError, match="Duplicate gallery record"):
         export_sql([item, item])
-    other = dict(item, token="fedcba")
+    other = dict(item, token="fedcba", source_url="https://e-hentai.org/g/12/fedcba/")
     with pytest.raises(ValueError, match="Conflicting gallery tokens"):
         export_sql([item, other])
 
