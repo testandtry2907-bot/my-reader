@@ -340,3 +340,28 @@ def test_resumable_import_scopes_old_checkpoint_records_and_reports_audit(tmp_pa
     assert result["audit"]["returned_records"] == 1
     assert result["audit"]["missing_pairs"] == 0
     assert session.calls == 0
+
+
+def test_discovery_rejects_noncanonical_start_urls_and_invalid_page_caps():
+    import pytest
+    from ehentai_discovery import discover
+    cutoff = __import__("datetime").datetime(2025, 1, 2, tzinfo=__import__("datetime").timezone.utc)
+    for url in (
+        "http://e-hentai.org/",
+        "https://evil.example/",
+        "https://user@e-hentai.org/",
+        "https://e-hentai.org:444/",
+    ):
+        with pytest.raises(ValueError, match="canonical HTTPS"):
+            discover(url, cutoff, fetcher=lambda value: "")
+    for cap in (0, -1, True, 1.5):
+        with pytest.raises(ValueError, match="positive integer"):
+            discover("https://e-hentai.org/", cutoff, max_pages=cap, fetcher=lambda value: "")
+
+
+def test_listing_fetch_rejects_credentials_and_nonstandard_ports():
+    import pytest
+    from ehentai_discovery import fetch_listing
+    for url in ("https://user@e-hentai.org/", "https://e-hentai.org:444/"):
+        with pytest.raises(ValueError, match="canonical HTTPS"):
+            fetch_listing(url)
