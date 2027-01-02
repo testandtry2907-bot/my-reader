@@ -17,7 +17,7 @@ def export_sql(records, now=None):
         if not gid or not token or not title or not source_url:
             raise ValueError("Export record requires gid, token, title, and source_url")
         if not gid.isdigit():
-            raise ValueError("Export record gid must be numeric")
+            raise ValueError("Export record requires a numeric gid")
         if not re.fullmatch(r"[0-9a-fA-F]+", token):
             raise ValueError("Export record token must be hexadecimal")
         expected_url = f"https://e-hentai.org/g/{gid}/{token}/"
