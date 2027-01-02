@@ -1,7 +1,7 @@
 (()=>{'use strict';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const EH='/api/ehentai?path=',EHIMG='/api/eh-image?url=',IM='/api/imhentai?path=',IMIMG='/api/im-image?url=';
-let page=0,query='',busy=false,ehTags='',ehCategory='',ehLanguage='',imPage=0,imQuery='',imBusy=false,imCategory='',imLanguage='',imBrowsePath='';
+let page=0,query='',busy=false,ehTags='',ehCategory='',ehLanguage='',imPage=0,imQuery='',imBusy=false,imCategory='',imLanguage='',imBrowsePath='',imItems=[],imReaderItems=[],imReaderIndex=0,imAutoTimer=null;
 let favorites=JSON.parse(localStorage.getItem('mr-eh-favorites')||'[]');
 let history=JSON.parse(localStorage.getItem('mr-eh-history')||'[]');
 const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -129,9 +129,10 @@ function parseImRows(doc){
   return {href:u.href,title,thumb,tags};
  }).filter(Boolean)
 }
-function renderIm(items){
- $('#imGrid').innerHTML=items.map(g=>'<article class="card">'+(g.thumb?'<img src="'+IMIMG+encodeURIComponent(g.thumb)+'" alt="" loading="lazy">':'<div class="eh-placeholder">IMHentai</div>')+'<div><b>'+esc(g.title)+'</b>'+(g.tags?.length?'<div class="tag-pills">'+g.tags.slice(0,10).map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>':'')+'<button data-im-open="'+encodeURIComponent(g.href)+'">Read in My Reader</button></div></article>').join('')||'<p>No public galleries were found on this page.</p>';
- $('#imGrid').querySelectorAll('img').forEach(img=>img.addEventListener('error',()=>{img.alt='Cover unavailable';img.classList.add('image-error')},{once:true}));
+function renderIm(items,append=false){
+ imItems=append?imItems.concat(items):items;
+ $('#imGrid').innerHTML=imItems.map(g=>'<article class="card">'+(g.thumb&&!/flag|language|logo|icon|category/i.test(g.thumb)?'<img src="'+IMIMG+encodeURIComponent(g.thumb)+'" alt="Cover: '+esc(g.title)+'" loading="lazy">':'<div class="im-cover-placeholder"><span>IMHENTAI</span><b>'+esc(g.title)+'</b></div>')+'<div><b>'+esc(g.title)+'</b>'+(g.tags?.length?'<div class="tag-pills">'+g.tags.slice(0,10).map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>':'')+'<button data-im-open="'+encodeURIComponent(g.href)+'">Read in My Reader</button></div></article>').join('')||'<p>No public galleries were found on this page.</p>';
+ $('#imGrid').querySelectorAll('img').forEach(img=>img.addEventListener('error',()=>{img.replaceWith(Object.assign(document.createElement('div'),{className:'im-cover-placeholder',textContent:'Cover unavailable'}))},{once:true}));
 }
 
 $('#imApplyFilters').onclick=()=>{imQuery=$('#imTags').value.trim();imCategory=$('#imCategory').value;imLanguage=$('#imLanguage').value;imBrowsePath='';$('#imQuery').value=imQuery;imBrowse(0)};
@@ -143,8 +144,8 @@ function renderImTagLinks(doc){
 }
 document.addEventListener('click',e=>{const t=e.target.closest('[data-im-filter]');if(t){e.preventDefault();const u=new URL(decodeURIComponent(t.dataset.imFilter));if(u.origin==='https://imhentai.xxx'){imQuery='';$('#imTags').value='';$('#imQuery').value='';imCategory='';imLanguage='';imBrowsePath=u.pathname+u.search;imBrowse(0)}}});
 
-async function imBrowse(next=0){
- if(imBusy)return;imBusy=true;imPage=Math.max(0,next);imStatus('Loading IMHentai public listings…');$('#imPrev').disabled=true;$('#imNext').disabled=true;
+async function imBrowse(next=0,append=false){
+ if(imBusy)return;imBusy=true;imPage=Math.max(0,next);imStatus('Loading IMHentai public listings…');$('#imPrev').disabled=true;$('#imNext').disabled=true;$('#imLoadMore').disabled=true;
  try{
   const params=new URLSearchParams();if(imQuery)params.set('key',imQuery.split(',').map(x=>x.trim()).filter(Boolean).join(','));if(imCategory)params.set(imCategory,'1');if(imLanguage)params.set(imLanguage,'1');params.set('page',String(imPage));const path=imBrowsePath?imBrowsePath+(imBrowsePath.includes('?')?'&':'?')+'page='+imPage:'/search/?'+params.toString();
   const r=await fetch(IM+encodeURIComponent(path),{headers:{Accept:'text/html'}});
@@ -152,16 +153,16 @@ async function imBrowse(next=0){
   if(!r.ok)throw Error('IMHentai returned HTTP '+r.status);
   if(/temporarily banned|too many requests|captcha|verify you are human/i.test(source))throw Error('IMHentai is temporarily limiting this request.');
   const doc=new DOMParser().parseFromString(source,'text/html');
-  const items=parseImRows(doc);renderIm(items);renderImTagLinks(doc);$('#imGrid').dataset.loaded='1';imStatus(items.length+' public galleries found.');
+  const items=parseImRows(doc);renderIm(items,append);renderImTagLinks(doc);$('#imGrid').dataset.loaded='1';imStatus(imItems.length+' public galleries loaded ('+items.length+' on this page).');
   $('#imPage').textContent='Page '+(imPage+1);$('#imPrev').disabled=imPage===0;
   const nextLink=[...doc.querySelectorAll('a[href]')].find(a=>/next|»|›/i.test(a.textContent.trim())||a.classList.contains('next'));
-  $('#imNext').disabled=!nextLink&&!items.length;
- }catch(e){$('#imGrid').innerHTML='';imStatus(e.message)}
+  $('#imNext').disabled=!nextLink&&!items.length;$('#imLoadMore').disabled=!items.length;$('#imLoadMore').hidden=!items.length;
+ }catch(e){if(!append)$('#imGrid').innerHTML='';imStatus(e.message);$('#imLoadMore').disabled=true}
  finally{imBusy=false}
 }
 $('#imLatest').onclick=()=>{imQuery='';imBrowsePath='';$('#imTags').value='';$('#imQuery').value='';imBrowse(0)};
 $('#imSearchForm').onsubmit=e=>{e.preventDefault();imQuery=$('#imQuery').value.trim();imBrowsePath='';$('#imTags').value=imQuery;imBrowse(0)};
-$('#imPrev').onclick=()=>imBrowse(imPage-1);$('#imNext').onclick=()=>imBrowse(imPage+1);
+$('#imPrev').onclick=()=>{imItems=[];imBrowse(imPage-1)};$('#imNext').onclick=()=>{imItems=[];imBrowse(imPage+1)};$('#imLoadMore').onclick=()=>imBrowse(imPage+1,true);
 async function imOpen(url){
  try{
   const u=new URL(url);if(u.origin!=='https://imhentai.xxx'||!/^\x2fgallery\x2f\d+\x2f?$/.test(u.pathname))throw Error('Invalid gallery URL');
@@ -180,12 +181,18 @@ async function imOpen(url){
   const server=ranges.find(([max])=>galleryId<=max)?.[1]||'m11',ext={j:'.jpg',p:'.png',b:'.bmp',g:'.gif',w:'.webp'};
   const pages=Object.entries(manifest).map(([k,v])=>'https://'+server+'.imhentai.xxx/'+String(dir).split('/').map(encodeURIComponent).join('/')+'/'+String(gid).split('/').map(encodeURIComponent).join('/')+'/'+encodeURIComponent(k+(ext[String(v).split(',')[0]]||'.jpg')));
   if(!pages.length)throw Error('No pages found.');
-  $('#imReaderTitle').textContent=title;$('#imReaderStatus').textContent=pages.length+' pages';
-  $('#imReaderPages').innerHTML=pages.map((src,i)=>'<img src="'+IMIMG+encodeURIComponent(src)+'" loading="'+(i<2?'eager':'lazy')+'" alt="Page '+(i+1)+'">').join('');
-  $('#imReader').hidden=false;
+  imReaderItems=pages;imReaderIndex=0;$('#imReaderTitle').textContent=title;$('#imReader').hidden=false;imShowPage();
  }catch(e){imStatus(e.message)}
 }
-$('#closeImReader').onclick=()=>$('#imReader').hidden=true;
+function imShowPage(){const src=imReaderItems[imReaderIndex];if(!src)return;$('#imReaderPages').innerHTML='<img src="'+IMIMG+encodeURIComponent(src)+'" alt="Page '+(imReaderIndex+1)+' of '+imReaderItems.length+'">';$('#imReaderCounter').textContent=(imReaderIndex+1)+' / '+imReaderItems.length;$('#imReaderPrev').disabled=imReaderIndex===0;$('#imReaderNext').disabled=imReaderIndex>=imReaderItems.length-1}
+function imStopAuto(){if(imAutoTimer){clearInterval(imAutoTimer);imAutoTimer=null}$('#imAuto').textContent='Auto play'}
+function imStep(delta){const next=imReaderIndex+delta;if(next<0||next>=imReaderItems.length){if(next>=imReaderItems.length)imStopAuto();return}imReaderIndex=next;imShowPage()}
+$('#imReaderPrev').onclick=()=>imStep(-1);$('#imReaderNext').onclick=()=>imStep(1);
+$('#imAuto').onclick=()=>{if(imAutoTimer){imStopAuto();return}const seconds=Math.max(1,Number($('#imAutoSeconds').value)||5);$('#imAuto').textContent='Stop auto';imAutoTimer=setInterval(()=>imStep(1),seconds*1000)};
+$('#imReaderPages').addEventListener('touchstart',e=>{window.__imTouchX=e.changedTouches[0].screenX},{passive:true});
+$('#imReaderPages').addEventListener('touchend',e=>{const dx=e.changedTouches[0].screenX-(window.__imTouchX||0);if(Math.abs(dx)>45)imStep(dx<0?1:-1)},{passive:true});
+document.addEventListener('keydown',e=>{if($('#imReader').hidden)return;if(e.key==='ArrowRight'||e.key===' ')imStep(1);if(e.key==='ArrowLeft')imStep(-1);if(e.key==='Escape'){imStopAuto();$('#imReader').hidden=true}});
+$('#closeImReader').onclick=()=>{imStopAuto();$('#imReader').hidden=true};
 
 function drawSaved(){$('#favoriteGrid').innerHTML=favorites.map(g=>'<article class="card"><div><b>'+esc(g.title)+'</b><p>'+esc(g.meta)+'</p><a class="eh-open" href="'+esc(g.href)+'" target="_blank" rel="noopener">Open gallery ↗</a></div></article>').join('')||'<p>No favorites saved.</p>'}
 function drawHistory(){$('#historyList').innerHTML=history.map(g=>'<p><a class="eh-open" href="'+esc(g.href)+'" target="_blank" rel="noopener">'+esc(g.title)+'</a></p>').join('')||'<p>No reading history yet.</p>'}
