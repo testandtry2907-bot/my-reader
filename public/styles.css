@@ -32,3 +32,11 @@
 #imReader .im-reader-sheet{position:relative!important;display:flex!important;flex-direction:column!important;width:100%!important;max-width:none!important;height:100%!important;min-height:100%!important;max-height:none!important;margin:0!important;border-radius:0!important;overflow:hidden!important;padding-top:calc(env(safe-area-inset-top) + 8px)!important;padding-bottom:calc(env(safe-area-inset-bottom) + 8px)!important}
 #imReaderPages{flex:1 1 0!important;min-height:0!important;height:auto!important;width:100%!important;max-width:none!important;overflow:hidden!important;display:flex!important;align-items:center!important;justify-content:center!important}
 #imReaderPages img{width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;margin:0 auto!important}
+
+/* Reader behaves as a dedicated full-screen reading page, not a bottom-sheet popup */
+html:has(body.im-reading),body.im-reading{overflow:hidden!important;overscroll-behavior:none!important}
+body.im-reading{touch-action:pan-y}
+body.im-reading>*:not(#imReader){pointer-events:none!important}
+#imReader{position:fixed!important;inset:0!important;z-index:2147483000!important;display:flex!important;align-items:stretch!important;justify-content:stretch!important;width:100%!important;height:100vh!important;height:100dvh!important;max-height:none!important;margin:0!important;padding:0!important;background:#08080b!important;overflow:hidden!important;border:0!important;border-radius:0!important}
+#imReader .im-reader-sheet{position:relative!important;inset:auto!important;display:flex!important;flex:1 1 auto!important;flex-direction:column!important;width:100%!important;max-width:none!important;height:100%!important;height:100dvh!important;min-height:0!important;max-height:none!important;margin:0!important;padding:calc(env(safe-area-inset-top) + 8px) 12px calc(env(safe-area-inset-bottom) + 8px)!important;border:0!important;border-radius:0!important;box-shadow:none!important;overflow:hidden!important}
+#imReaderPages{flex:1 1 0!important;min-height:0!important;width:100%!important;overflow:hidden!important;overscroll-behavior:contain!important;touch-action:pan-y!important}
