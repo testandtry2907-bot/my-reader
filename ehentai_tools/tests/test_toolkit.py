@@ -228,3 +228,49 @@ def test_resumable_import_saves_progress_and_resumes(tmp_path):
     assert [x["gid"] for x in second["records"]] == ["1", "2"]
     assert second["remaining_pairs"] == 0
     assert resumed_session.calls == 1
+
+
+def test_normalize_gallery_tolerates_malformed_optional_numbers():
+    item = normalize_gallery({
+        "gid": 8, "token": "abcdef", "posted": "unknown",
+        "filecount": "many", "rating": "not-a-rating", "tags": []
+    })
+    assert item["posted_at"] is None
+    assert item["page_count"] is None
+    assert item["rating"] is None
+
+
+def test_resumable_import_rejects_mismatched_gallery_token(tmp_path):
+    from ehentai_metadata_importer import import_urls_resumable
+
+    class Response:
+        status_code = 200
+        def raise_for_status(self): pass
+        def json(self):
+            return {"gmetadata": [
+                {"gid": 9, "token": "wrongtoken", "title": "Wrong gallery", "tags": []}
+            ]}
+
+    class Session:
+        def post(self, *args, **kwargs): return Response()
+
+    result = import_urls_resumable(
+        ["https://e-hentai.org/g/9/righttoken/"],
+        tmp_path / "checkpoint.json",
+        session=Session()
+    )
+    assert result["records"] == []
+    assert result["missing_pairs"] == [["9", "righttoken"]]
+
+
+def test_jsonl_export_replaces_file_with_complete_output(tmp_path):
+    from ehentai_d1_export import write_jsonl
+    path = tmp_path / "nested" / "export.jsonl"
+    path.parent.mkdir()
+    path.write_text("old content", encoding="utf-8")
+    item = normalize_gallery({"gid": 10, "token": "abcdef", "title": "T", "tags": []})
+    write_jsonl([item], path)
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 1
+    assert json.loads(lines[0])["params"][0] == "10"
+    assert not path.with_name(path.name + ".tmp").exists()
