@@ -33,3 +33,9 @@ Use `import_urls_resumable(urls, checkpoint_path, ...)` when processing a discov
 
 ## Export
 The exporter writes JSONL records containing parameterized SQL and values. Review the output before applying it to a D1 database. The existing migrations are in the repository's top-level `migrations/` directory. No D1 database is configured or migrated by this toolkit.
+
+## Cloudflare D1 integration
+
+The Worker-side API is implemented at `GET/POST /api/eh-catalog`. Reads are limited to private catalogue records; writes require the Worker secret `EH_CATALOG_ADMIN_TOKEN`. The D1 binding name is `EH_CATALOG`.
+
+Before deployment, create a D1 database named `my-reader-ehentai-catalog` in the Cloudflare account, add its actual ID to the `[[d1_databases]]` section in `wrangler.toml`, set `EH_CATALOG_ADMIN_TOKEN` as a Worker secret, and apply migrations 0001 and 0002 in order. Never commit the real admin token. The API returns 503 while the binding is absent. Do not merge or deploy this branch until the database is provisioned and the migration/API smoke tests pass.
