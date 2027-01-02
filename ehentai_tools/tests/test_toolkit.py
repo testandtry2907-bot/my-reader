@@ -274,3 +274,25 @@ def test_jsonl_export_replaces_file_with_complete_output(tmp_path):
     assert len(lines) == 1
     assert json.loads(lines[0])["params"][0] == "10"
     assert not path.with_name(path.name + ".tmp").exists()
+
+
+def test_matcher_requires_exact_imhentai_source_identifier():
+    eh = {"title": "A Valid Title", "artist": "Artist", "page_count": 8}
+    records = [
+        {"source": "imhentai xxx", "title": "A Valid Title", "artist": "Artist", "page_count": 8},
+        {"source": "other.imhentai.xxx", "title": "A Valid Title", "artist": "Artist", "page_count": 8},
+    ]
+    result = match_candidate(eh, records)
+    assert result["status"] == "no_match"
+    assert result["candidate"] is None
+
+
+def test_matcher_handles_malformed_page_count_without_crashing():
+    eh = {"title": "A Valid Title", "artist": "Artist", "page_count": 8}
+    records = [{
+        "source": "imhentai.xxx", "title": "A Valid Title",
+        "artist": "Artist", "page_count": "unknown"
+    }]
+    result = match_candidate(eh, records)
+    assert result["status"] == "ambiguous_or_mismatched"
+    assert result["auto_merge_allowed"] is False
