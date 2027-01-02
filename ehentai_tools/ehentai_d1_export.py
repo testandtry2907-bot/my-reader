@@ -1,5 +1,5 @@
 """Generate parameterized D1 SQL statements from metadata JSON; no network writes."""
-import json, hashlib, time
+import json, hashlib, time, re
 
 COLUMNS=("gid","token","title","title_jpn","artist","uploader","category","posted_at","page_count","file_size_bytes","rating","tags_json","source_url","metadata_hash","content_version","permission_status","permission_reference","sync_status","first_seen_at","last_checked_at","updated_at","source_attribution","access_scope")
 
@@ -14,8 +14,11 @@ def export_sql(records, now=None):
         token = str(item.get("token") or "").strip()
         title = str(item.get("title") or "").strip()
         source_url = str(item.get("source_url") or "").strip()
-        if not gid or not token or not title or not source_url:
-            raise ValueError("Export record requires gid, token, title, and source_url")
+        if not gid or not gid.isdigit() or not token or not re.fullmatch(r"[0-9a-fA-F]+", token) or not title or not source_url:
+            raise ValueError("Export record requires a numeric gid, hexadecimal token, title, and source_url")
+        expected_url = f"https://e-hentai.org/g/{gid}/{token}/"
+        if source_url != expected_url:
+            raise ValueError(f"source_url does not match gallery identity for gid {gid}")
         if gid in seen_gids:
             if seen_gids[gid] != token:
                 raise ValueError(f"Conflicting gallery tokens for gid {gid}")
