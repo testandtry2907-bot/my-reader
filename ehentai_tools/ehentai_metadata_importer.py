@@ -159,23 +159,57 @@ def import_urls_resumable(urls, checkpoint_path, session=None, batch_size=25, ti
         if pair not in pairs:
             pairs.append(pair)
 
+    # A gallery ID identifies one current token. Reject conflicting input tokens
+    # rather than allowing one response to overwrite another in the checkpoint.
+    tokens_by_gid = {}
+    for gid, token in pairs:
+        previous = tokens_by_gid.setdefault(str(gid), str(token))
+        if previous != str(token):
+            raise ValueError(f"Conflicting gallery tokens supplied for gid {gid}")
+
     state = _load_checkpoint(checkpoint_path)
-    completed = {tuple(x) for x in state["completed_pairs"]}
+    completed = {tuple(str(v) for v in x) for x in state["completed_pairs"]}
     records = state["records"]
-    missing = {tuple(x) for x in state["missing_pairs"]}
+    missing = {tuple(str(v) for v in x) for x in state["missing_pairs"]}
+    requested = {(str(gid), str(token)) for gid, token in pairs}
+    # Keep checkpoint results scoped to this input set; stale records from an
+    # earlier, broader import must not appear in the current export.
+    records = {
+        str(gid): item for gid, item in records.items()
+        if (str(item.get("gid", gid)), str(item.get("token", ""))) in requested
+    }
+    missing.intersection_update(requested)
+    completed.intersection_update(requested)
     pending = [pair for pair in pairs if (str(pair[0]), str(pair[1])) not in completed]
 
+    audit = state.get("audit", {})
+    audit = {
+        "requested_pairs": len(pairs),
+        "completed_pairs": len(completed),
+        "returned_records": len(records),
+        "missing_pairs": len(missing),
+        "token_mismatches": int(audit.get("token_mismatches", 0)),
+        "restricted_batches": int(audit.get("restricted_batches", 0)),
+    }
     processed = 0
     for batch in chunks(pending, batch_size):
         try:
             returned = fetch_metadata(batch, session=session, timeout=timeout)
         except AccessRestricted as exc:
+            audit["restricted_batches"] += 1
+            state.update({
+                "completed_pairs": [list(x) for x in sorted(completed)],
+                "records": records,
+                "missing_pairs": [list(x) for x in sorted(missing)],
+                "audit": audit,
+            })
             _save_checkpoint(checkpoint_path, state)
             return {
                 "status": "restricted",
                 "records": list(records.values()),
                 "missing_pairs": [list(x) for x in sorted(missing)],
                 "remaining_pairs": len(pending) - processed,
+                "audit": audit,
                 "message": str(exc),
             }
 
@@ -186,13 +220,23 @@ def import_urls_resumable(urls, checkpoint_path, session=None, batch_size=25, ti
             if item is None or str(item.get("token")) != str(token):
                 # A gid alone is not enough: reject stale or mismatched gallery tokens.
                 missing.add(key)
+                if item is not None:
+                    audit["token_mismatches"] += 1
             else:
                 records[str(gid)] = item
                 missing.discard(key)
             completed.add(key)
-        state["completed_pairs"] = [list(x) for x in sorted(completed)]
-        state["records"] = records
-        state["missing_pairs"] = [list(x) for x in sorted(missing)]
+        audit.update({
+            "completed_pairs": len(completed),
+            "returned_records": len(records),
+            "missing_pairs": len(missing),
+        })
+        state.update({
+            "completed_pairs": [list(x) for x in sorted(completed)],
+            "records": records,
+            "missing_pairs": [list(x) for x in sorted(missing)],
+            "audit": audit,
+        })
         _save_checkpoint(checkpoint_path, state)
         processed += len(batch)
 
@@ -201,5 +245,6 @@ def import_urls_resumable(urls, checkpoint_path, session=None, batch_size=25, ti
         "records": list(records.values()),
         "missing_pairs": [list(x) for x in sorted(missing)],
         "remaining_pairs": 0,
+        "audit": audit,
         "message": None,
     }
