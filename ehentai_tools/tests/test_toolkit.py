@@ -2,7 +2,7 @@ import json, sqlite3, sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from ehentai_discovery import canonical_gallery_url, parse_listing, discover
-from ehentai_metadata_importer import chunks, extract_artist, normalize_gallery
+from ehentai_metadata_importer import chunks, extract_artist, normalize_gallery, split_by_date_window
 from ehentai_im_matcher import match_candidate
 from ehentai_d1_export import export_sql
 
@@ -53,3 +53,14 @@ def test_export_has_no_unmigrated_cover_column():
     item=normalize_gallery({"gid":7,"token":"abc","title":"T","tags":[]})
     sql=export_sql([item])[0]["sql"]
     assert "cover_image_url" not in sql
+
+def test_date_window_keeps_older_and_undated_records_visible():
+    records=[
+        {"gid":"1","posted_at":200},
+        {"gid":"2","posted_at":99},
+        {"gid":"3","posted_at":None},
+    ]
+    result=split_by_date_window(records,100)
+    assert [x["gid"] for x in result["in_window"]]==["1"]
+    assert [x["gid"] for x in result["older_than_window"]]==["2"]
+    assert [x["gid"] for x in result["undated"]]==["3"]
