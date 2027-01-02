@@ -201,7 +201,15 @@ async function imOpen(url){
   imReaderItems=pages;imReaderIndex=0;$('#imReaderTitle').textContent=title;imEnterReader();imShowPage();
  }catch(e){imStatus(e.message)}
 }
-function imShowPage(){const src=imReaderItems[imReaderIndex];if(!src)return;$('#imReaderPages').innerHTML='<img src="'+IMIMG+encodeURIComponent(src)+'" alt="Page '+(imReaderIndex+1)+' of '+imReaderItems.length+'">';$('#imReaderCounter').textContent=(imReaderIndex+1)+' / '+imReaderItems.length;$('#imReaderPrev').disabled=imReaderIndex===0;$('#imReaderNext').disabled=imReaderIndex>=imReaderItems.length-1}
+function imShowPage(){
+ const src=imReaderItems[imReaderIndex];if(!src)return;
+ const box=$('#imReaderPages');box.innerHTML='<div class="im-page-loading">Loading page '+(imReaderIndex+1)+'…</div><img data-original="'+esc(src)+'" src="'+IMIMG+encodeURIComponent(src)+'" alt="Page '+(imReaderIndex+1)+' of '+imReaderItems.length+'" style="display:none">';
+ const img=box.querySelector('img');let directTried=false;
+ img.onload=()=>{img.style.display='block';box.querySelector('.im-page-loading')?.remove()};
+ img.onerror=()=>{if(!directTried){directTried=true;img.src=src;return}box.querySelector('.im-page-loading')?.remove();const err=document.createElement('div');err.className='im-page-error';err.textContent='This page could not be loaded from IMHentai. Try again or move to the next page.';box.appendChild(err)};
+ $('#imReaderCounter').textContent=(imReaderIndex+1)+' / '+imReaderItems.length;
+ $('#imReaderPrev').disabled=imReaderIndex===0;$('#imReaderNext').disabled=imReaderIndex>=imReaderItems.length-1;
+}
 function imStopAuto(){if(imAutoTimer){clearInterval(imAutoTimer);imAutoTimer=null}$('#imAuto').textContent='Auto play'}
 function imStep(delta){const next=imReaderIndex+delta;if(next<0||next>=imReaderItems.length){if(next>=imReaderItems.length)imStopAuto();return}imReaderIndex=next;imShowPage()}
 $('#imReaderPrev').onclick=()=>imStep(-1);$('#imReaderNext').onclick=()=>imStep(1);
