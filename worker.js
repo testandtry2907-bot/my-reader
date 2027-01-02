@@ -106,15 +106,24 @@ export default {
       if (target.hostname !== "e-hentai.org" || target.protocol !== "https:") {
         return new Response("Host not allowed", { status: 403 });
       }
+      const cacheKey = new Request("https://my-reader-cache.invalid/ehentai" + target.pathname + target.search, { method: "GET" });
+      const cache = caches.default;
+      const cached = await cache.match(cacheKey);
+      if (cached) return cached;
       const upstream = await fetch(target, {
         headers: { Accept: "text/html", "User-Agent": "MyReader/0.1 personal-reader" },
-        cf: { cacheTtl: 60, cacheEverything: true }
+        cf: { cacheTtl: 0, cacheEverything: false }
       });
+      const body = await upstream.text();
+      const banned = upstream.status === 429 || /temporarily banned due to an excessive request rate|IP address has been temporarily banned/i.test(body);
       const headers = new Headers(upstream.headers);
       headers.set("Access-Control-Allow-Origin", "*");
-      headers.set("Cache-Control", "public, max-age=60");
       headers.set("X-Content-Type-Options", "nosniff");
-      return new Response(upstream.body, { status: upstream.status, headers });
+      headers.set("Content-Type", upstream.headers.get("Content-Type") || "text/html; charset=utf-8");
+      headers.set("Cache-Control", banned ? "public, max-age=86400" : "public, max-age=900");
+      const response = new Response(body, { status: banned ? 429 : upstream.status, headers });
+      if (banned || upstream.ok) await cache.put(cacheKey, response.clone());
+      return response;
     }
 
     if (url.pathname === "/api/mangadex") {
