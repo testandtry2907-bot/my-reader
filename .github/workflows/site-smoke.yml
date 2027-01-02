@@ -1,0 +1,28 @@
+name: My Reader live site smoke test
+
+on:
+  push:
+    branches:
+      - ehentai-tools-review
+    paths:
+      - ".github/workflows/site-smoke.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  site-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify live app shell and JavaScript asset
+        shell: bash
+        run: |
+          set -euo pipefail
+          for url in \
+            'https://my-reader-1.testandtry2907.workers.dev/' \
+            'https://my-reader-1.testandtry2907.workers.dev/app.js'; do
+            code=$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' "$url")
+            echo "$url -> HTTP $code"
+            test "$code" = "200"
+          done
