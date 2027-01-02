@@ -216,11 +216,33 @@ $('#imReaderPrev').onclick=()=>imStep(-1);$('#imReaderNext').onclick=()=>imStep(
 $('#imAuto').onclick=()=>{if(imAutoTimer){imStopAuto();return}const seconds=Math.max(1,Number($('#imAutoSeconds').value)||5);$('#imAuto').textContent='Stop auto';imAutoTimer=setInterval(()=>imStep(1),seconds*1000)};
 $('#imReaderPages').addEventListener('touchstart',e=>{window.__imTouchX=e.changedTouches[0].screenX},{passive:true});
 $('#imReaderPages').addEventListener('touchend',e=>{const dx=e.changedTouches[0].screenX-(window.__imTouchX||0);if(Math.abs(dx)>45)imStep(dx<0?1:-1)},{passive:true});
-function imEnterReader(){if(imReaderOpen)return;imSavedScrollY=window.scrollY||window.pageYOffset||0;imReaderOpen=true;document.body.classList.add('im-reading');document.body.style.position='fixed';document.body.style.top=(-imSavedScrollY)+'px';document.body.style.left='0';document.body.style.right='0';document.body.style.width='100%';$('#imReader').hidden=false;window.history.pushState({imReader:true},'','#im-reader');}
-function imExitReader(fromPop=false){if(!imReaderOpen)return;imStopAuto();imReaderOpen=false;$('#imReader').hidden=true;document.body.classList.remove('im-reading');document.body.style.position='';document.body.style.top='';document.body.style.left='';document.body.style.right='';document.body.style.width='';window.scrollTo(0,imSavedScrollY);if(!fromPop&&location.hash==='#im-reader')window.history.back();}
-window.addEventListener('popstate',()=>{if(imReaderOpen)imExitReader(true)});
+function imEnterReader(){
+ if(imReaderOpen)return;
+ imSavedScrollY=window.scrollY||window.pageYOffset||0;
+ imReaderOpen=true;
+ document.body.classList.add('im-reading');
+ document.body.style.position='fixed';
+ document.body.style.top=(-imSavedScrollY)+'px';
+ document.body.style.left='0';
+ document.body.style.right='0';
+ document.body.style.width='100%';
+ $('#imReader').hidden=false;
+}
+function imExitReader(){
+ if(!imReaderOpen){$('#imReader').hidden=true;return}
+ imStopAuto();
+ imReaderOpen=false;
+ $('#imReader').hidden=true;
+ document.body.classList.remove('im-reading');
+ document.body.style.position='';
+ document.body.style.top='';
+ document.body.style.left='';
+ document.body.style.right='';
+ document.body.style.width='';
+ window.scrollTo(0,imSavedScrollY);
+}
 document.addEventListener('keydown',e=>{if(!imReaderOpen)return;if(e.key==='ArrowRight'||e.key===' ')imStep(1);if(e.key==='ArrowLeft')imStep(-1);if(e.key==='Escape')imExitReader()});
-$('#closeImReader').onclick=()=>imExitReader();
+$('#closeImReader').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();imExitReader()});
 
 function drawSaved(){$('#favoriteGrid').innerHTML=favorites.map(g=>'<article class="card"><div><b>'+esc(g.title)+'</b><p>'+esc(g.meta)+'</p><a class="eh-open" href="'+esc(g.href)+'" target="_blank" rel="noopener">Open gallery ↗</a></div></article>').join('')||'<p>No favorites saved.</p>'}
 function drawHistory(){$('#historyList').innerHTML=history.map(g=>'<p><a class="eh-open" href="'+esc(g.href)+'" target="_blank" rel="noopener">'+esc(g.title)+'</a></p>').join('')||'<p>No reading history yet.</p>'}
