@@ -44,3 +44,9 @@ body.im-reading>*:not(#imReader){pointer-events:none!important}
 .im-page-loading,.im-page-error{color:#aaa;text-align:center;padding:22px;font-size:14px;line-height:1.5}
 .im-page-error{max-width:320px;color:#f0b7b7}
 #imReaderPages img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
+
+/* Critical: author CSS must respect the HTML hidden attribute. Without this,
+   display:flex!important keeps the reader visible after Back is tapped. */
+#imReader[hidden]{display:none!important;visibility:hidden!important;pointer-events:none!important}
+#imReader:not([hidden]){display:flex!important;visibility:visible!important;pointer-events:auto!important}
+#imReader #closeImReader{position:relative;z-index:2;pointer-events:auto!important;touch-action:manipulation}
