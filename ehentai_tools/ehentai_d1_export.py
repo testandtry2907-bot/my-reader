@@ -20,13 +20,13 @@ def export_sql(records, now=None):
             raise ValueError("Export record requires a numeric gid")
         if not re.fullmatch(r"[0-9a-fA-F]+", token):
             raise ValueError("Export record token must be hexadecimal")
-        expected_url = f"https://e-hentai.org/g/{gid}/{token}/"
-        if source_url != expected_url:
-            raise ValueError(f"source_url does not match gallery identity for gid {gid}")
         if gid in seen_gids:
             if seen_gids[gid] != token:
                 raise ValueError(f"Conflicting gallery tokens for gid {gid}")
             raise ValueError(f"Duplicate gallery record for gid {gid}")
+        expected_url = f"https://e-hentai.org/g/{gid}/{token}/"
+        if source_url != expected_url:
+            raise ValueError(f"source_url does not match gallery identity for gid {gid}")
         seen_gids[gid] = token
         row={k:item.get(k) for k in COLUMNS}
         row.update({"permission_status":"unverified","permission_reference":None,"sync_status":"metadata_only","first_seen_at":now,"last_checked_at":now,"updated_at":now,"source_attribution":"E-Hentai","access_scope":"private"})
