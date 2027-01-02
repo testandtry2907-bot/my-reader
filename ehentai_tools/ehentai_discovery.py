@@ -52,10 +52,12 @@ def parse_listing(html: str, base_url=BASE):
         if value and value not in found:
             found.append(value)
     next_url=None
+    parsed_base=urlparse(base_url)
+    normalized_base=base_url if parsed_base.path else base_url.rstrip("/") + "/"
     for selector in ("a#dnext", 'a[rel="next"]'):
         node=soup.select_one(selector)
         if node and node.get("href"):
-            candidate=urljoin(base_url,node["href"])
+            candidate=urljoin(normalized_base,node["href"])
             p=urlparse(candidate)
             if p.scheme=="https" and p.hostname=="e-hentai.org":
                 next_url=candidate
@@ -64,7 +66,7 @@ def parse_listing(html: str, base_url=BASE):
         for a in soup.find_all("a", href=True):
             label=" ".join(a.get_text(" ",strip=True).lower().split())
             if label in ("next", "next >", "next »", ">"):
-                candidate=urljoin(base_url.rstrip("/") + "/",a["href"])
+                candidate=urljoin(normalized_base,a["href"])
                 p=urlparse(candidate)
                 if p.scheme=="https" and p.hostname=="e-hentai.org":
                     next_url=candidate
