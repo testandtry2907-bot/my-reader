@@ -54,7 +54,7 @@ async function browse(nextPage=0){
    source=await response.text();
   }finally{clearTimeout(timeout)}
   if(response.status===429||/temporarily banned due to an excessive request rate|IP address has been temporarily banned/i.test(source)){
-   const match=source.match(/ban expires in (\\d+) hours? and (\\d+) minutes?/i);
+   const match=source.match(/ban expires in (\d+) hours? and (\d+) minutes?/i);
    const waitMs=match?(Number(match[1])*60+Number(match[2]))*60000:24*60*60000;
    localStorage.setItem('mr-eh-blocked-until',String(Date.now()+waitMs));
    throw Error('E-Hentai has rate-limited this connection. My Reader has paused further requests until the stated ban expires, to avoid extending it.');
