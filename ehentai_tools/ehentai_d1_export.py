@@ -18,6 +18,19 @@ def export_sql(records, now=None):
     return statements
 
 def write_jsonl(records,path):
-    with open(path,"w",encoding="utf-8") as f:
-        for record in export_sql(records):
-            f.write(json.dumps(record,ensure_ascii=False)+"\n")
+    """Write a complete JSONL export atomically, preserving any prior good file."""
+    import os
+    from pathlib import Path
+    target=Path(path)
+    target.parent.mkdir(parents=True,exist_ok=True)
+    temporary=target.with_name(target.name+".tmp")
+    try:
+        with open(temporary,"w",encoding="utf-8") as f:
+            for record in export_sql(records):
+                f.write(json.dumps(record,ensure_ascii=False)+"\\n")
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temporary,target)
+    finally:
+        if temporary.exists():
+            temporary.unlink()
