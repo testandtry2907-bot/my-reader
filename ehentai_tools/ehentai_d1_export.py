@@ -6,7 +6,21 @@ COLUMNS=("gid","token","title","title_jpn","artist","uploader","category","poste
 def export_sql(records, now=None):
     now=int(now if now is not None else time.time())
     statements=[]
+    seen_gids = {}
     for item in records:
+        if not isinstance(item, dict):
+            raise ValueError("Each export record must be an object")
+        gid = str(item.get("gid") or "").strip()
+        token = str(item.get("token") or "").strip()
+        title = str(item.get("title") or "").strip()
+        source_url = str(item.get("source_url") or "").strip()
+        if not gid or not token or not title or not source_url:
+            raise ValueError("Export record requires gid, token, title, and source_url")
+        if gid in seen_gids:
+            if seen_gids[gid] != token:
+                raise ValueError(f"Conflicting gallery tokens for gid {gid}")
+            raise ValueError(f"Duplicate gallery record for gid {gid}")
+        seen_gids[gid] = token
         row={k:item.get(k) for k in COLUMNS}
         row.update({"permission_status":"unverified","permission_reference":None,"sync_status":"metadata_only","first_seen_at":now,"last_checked_at":now,"updated_at":now,"source_attribution":"E-Hentai","access_scope":"private"})
         row["metadata_hash"]=hashlib.sha256(json.dumps(item,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
