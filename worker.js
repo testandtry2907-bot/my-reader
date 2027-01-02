@@ -120,9 +120,11 @@ export default {
       headers.set("Access-Control-Allow-Origin", "*");
       headers.set("X-Content-Type-Options", "nosniff");
       headers.set("Content-Type", upstream.headers.get("Content-Type") || "text/html; charset=utf-8");
-      headers.set("Cache-Control", banned ? "public, max-age=86400" : "public, max-age=900");
+      // Never cache a rate-limit/ban response: doing so can make a temporary
+      // upstream ban look permanent to this app even after E-Hentai recovers.
+      headers.set("Cache-Control", banned ? "no-store" : "public, max-age=900");
       const response = new Response(body, { status: banned ? 429 : upstream.status, headers });
-      if (banned || upstream.ok) await cache.put(cacheKey, response.clone());
+      if (!banned && upstream.ok) await cache.put(cacheKey, response.clone());
       return response;
     }
 
