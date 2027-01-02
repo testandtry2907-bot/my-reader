@@ -1,0 +1,72 @@
+"""Metadata-only client for the documented E-Hentai API."""
+from __future__ import annotations
+from datetime import datetime, timezone
+import requests
+
+API_URL="https://api.e-hentai.org/api.php"
+class AccessRestricted(RuntimeError):
+    pass
+
+def chunks(items, size=25):
+    if not 1 <= size <= 25:
+        raise ValueError("E-Hentai gdata batch size must be between 1 and 25")
+    for i in range(0,len(items),size):
+        yield items[i:i+size]
+
+def parse_gallery_url(url):
+    from ehentai_discovery import canonical_gallery_url
+    canonical=canonical_gallery_url(url)
+    if not canonical:
+        raise ValueError(f"Invalid E-Hentai gallery URL: {url}")
+    parts=canonical.rstrip("/").split("/")
+    return [int(parts[-2]),parts[-1]]
+
+def extract_artist(tags):
+    artists=[]
+    for tag in tags or []:
+        if isinstance(tag,str) and tag.startswith("artist:"):
+            name=tag.split(":",1)[1].strip()
+            if name and name not in artists:
+                artists.append(name)
+    return ", ".join(artists) or None
+
+def normalize_gallery(g):
+    gid=str(g["gid"])
+    token=str(g["token"])
+    posted=g.get("posted")
+    return {
+      "gid":gid,"token":token,"title":g.get("title") or f"Gallery {gid}",
+      "title_jpn":g.get("title_jpn") or None,"artist":extract_artist(g.get("tags")),
+      "uploader":g.get("uploader") or None,"category":g.get("category") or None,
+      "posted_at":int(posted) if posted is not None else None,
+      "page_count":int(g["filecount"]) if g.get("filecount") is not None else None,
+      "file_size_bytes":None,"rating":float(g["rating"]) if g.get("rating") is not None else None,
+      "tags_json":__import__("json").dumps(g.get("tags") or [],ensure_ascii=False),
+      "source_url":f"https://e-hentai.org/g/{gid}/{token}/"
+    }
+
+def fetch_metadata(gid_tokens, session=None, timeout=20):
+    if not gid_tokens:
+        return []
+    if len(gid_tokens)>25:
+        raise ValueError("Maximum 25 galleries per gdata request")
+    client=session or requests.Session()
+    response=client.post(API_URL,json={"method":"gdata","gidlist":gid_tokens,"namespace":1},timeout=timeout)
+    if response.status_code in (403,429,503,509):
+        raise AccessRestricted(f"E-Hentai API restricted (HTTP {response.status_code}); stop without retry evasion.")
+    response.raise_for_status()
+    payload=response.json()
+    if payload.get("error"):
+        raise RuntimeError(str(payload["error"]))
+    return [normalize_gallery(g) for g in payload.get("gmetadata",[]) if g.get("gid") is not None]
+
+def import_urls(urls, session=None, batch_size=25, timeout=20):
+    pairs=[]
+    for url in urls:
+        pair=parse_gallery_url(url)
+        if pair not in pairs:
+            pairs.append(pair)
+    output=[]
+    for batch in chunks(pairs,batch_size):
+        output.extend(fetch_metadata(batch,session=session,timeout=timeout))
+    return output
