@@ -248,19 +248,19 @@ def test_resumable_import_rejects_mismatched_gallery_token(tmp_path):
         def raise_for_status(self): pass
         def json(self):
             return {"gmetadata": [
-                {"gid": 9, "token": "wrongtoken", "title": "Wrong gallery", "tags": []}
+                {"gid": 9, "token": "wrongt", "title": "Wrong gallery", "tags": []}
             ]}
 
     class Session:
         def post(self, *args, **kwargs): return Response()
 
     result = import_urls_resumable(
-        ["https://e-hentai.org/g/9/righttoken/"],
+        ["https://e-hentai.org/g/9/rightt/"],
         tmp_path / "checkpoint.json",
         session=Session()
     )
     assert result["records"] == []
-    assert result["missing_pairs"] == [["9", "righttoken"]]
+    assert result["missing_pairs"] == [["9", "rightt"]]
 
 
 def test_jsonl_export_replaces_file_with_complete_output(tmp_path):
