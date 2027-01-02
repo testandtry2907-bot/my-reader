@@ -34,10 +34,18 @@ function render(items){
  }).join('')||'<p>No galleries were found on this page.</p>';
 }
 async function browse(nextPage=0){
- if(busy)return;busy=true;page=Math.max(0,nextPage);status('Loading E-Hentai public listings…');
+ if(busy)return;
+ const blockedUntil=Number(localStorage.getItem('mr-eh-blocked-until')||0);
+ if(blockedUntil>Date.now()){
+  const mins=Math.ceil((blockedUntil-Date.now())/60000);
+  status('E-Hentai has asked this connection to pause. My Reader will retry after about '+Math.floor(mins/60)+'h '+(mins%60)+'m. No request was sent.');
+  $('#ehGrid').innerHTML='';
+  return;
+ }
+ busy=true;page=Math.max(0,nextPage);status('Loading E-Hentai public listings…');
  $('#ehPrev').disabled=true;$('#ehNext').disabled=true;
  try{
-  const terms=[query,ehTags,ehLanguage?'language:'+ehLanguage:''].filter(Boolean).join(' ').trim();const excluded=ehCategory?([1,2,4,8,16,32,64,128,256,512].filter(x=>x!==Number(ehCategory)).reduce((a,b)=>a+b,0)):0;const params=new URLSearchParams({f_cats:String(excluded),page:String(page)});if(terms)params.set('f_search',terms);const path='/?'+params.toString();
+  const terms=[query,ehTags,ehLanguage?'language:'+ehLanguage:''].filter(Boolean).join(' ').trim();const excluded=ehCategory?([1,2,4,8,16,32,64,128,256,512].filter(x=>x!==Number(ehCategory)).reduce((a,b)=>a+b,0)):0;const params=new URLSearchParams();if(ehCategory)params.set('f_cats',String(excluded));if(page>0)params.set('page',String(page));if(terms)params.set('f_search',terms);const path=params.toString()?'/?'+params.toString():'/';
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),9000);
   let response,source;
@@ -45,7 +53,12 @@ async function browse(nextPage=0){
    response=await fetch(EH+encodeURIComponent(path),{headers:{Accept:'text/html'},signal:controller.signal,cache:'no-store'});
    source=await response.text();
   }finally{clearTimeout(timeout)}
-  if(response.status===429||/temporarily banned due to an excessive request rate|IP address has been temporarily banned/i.test(source))throw Error('E-Hentai has temporarily rate-limited the server connection. My Reader will not bypass that restriction. Please wait until E-Hentai restores access.');
+  if(response.status===429||/temporarily banned due to an excessive request rate|IP address has been temporarily banned/i.test(source)){
+   const match=source.match(/ban expires in (\\d+) hours? and (\\d+) minutes?/i);
+   const waitMs=match?(Number(match[1])*60+Number(match[2]))*60000:24*60*60000;
+   localStorage.setItem('mr-eh-blocked-until',String(Date.now()+waitMs));
+   throw Error('E-Hentai has rate-limited this connection. My Reader has paused further requests until the stated ban expires, to avoid extending it.');
+  }
   if(!response.ok)throw Error('E-Hentai returned HTTP '+response.status);
   const doc=new DOMParser().parseFromString(source,'text/html');
   const items=parseGalleryRows(doc);
