@@ -38,7 +38,7 @@ export default {
       }
       const upstream = await fetch(target, {
         headers: { Accept: "text/html", "User-Agent": "MyReader/0.1 personal-reader" },
-        cf: { cacheTtl: 60, cacheEverything: true }
+        cf: { cacheTtlByStatus: { "200-299": 900, "300-599": 0 } }
       });
       const headers = new Headers(upstream.headers);
       headers.set("Access-Control-Allow-Origin", "*");
