@@ -296,3 +296,47 @@ def test_matcher_handles_malformed_page_count_without_crashing():
     result = match_candidate(eh, records)
     assert result["status"] == "ambiguous_or_mismatched"
     assert result["auto_merge_allowed"] is False
+
+
+def test_resumable_import_rejects_conflicting_tokens_for_same_gid(tmp_path):
+    import pytest
+    from ehentai_metadata_importer import import_urls_resumable
+
+    with pytest.raises(ValueError, match="Conflicting gallery tokens"):
+        import_urls_resumable([
+            "https://e-hentai.org/g/11/aaaaaa/",
+            "https://e-hentai.org/g/11/bbbbbb/",
+        ], tmp_path / "checkpoint.json")
+
+
+def test_resumable_import_scopes_old_checkpoint_records_and_reports_audit(tmp_path):
+    from ehentai_metadata_importer import import_urls_resumable
+
+    checkpoint = tmp_path / "checkpoint.json"
+    checkpoint.write_text(json.dumps({
+        "completed_pairs": [["1", "aaaaaa"], ["2", "bbbbbb"]],
+        "records": {
+            "1": {"gid": "1", "token": "aaaaaa", "title": "Keep"},
+            "2": {"gid": "2", "token": "bbbbbb", "title": "Stale"},
+        },
+        "missing_pairs": [["2", "bbbbbb"]],
+    }), encoding="utf-8")
+
+    class Session:
+        calls = 0
+        def post(self, *args, **kwargs):
+            self.calls += 1
+            raise AssertionError("completed requested pair should be resumed from checkpoint")
+
+    session = Session()
+    result = import_urls_resumable(
+        ["https://e-hentai.org/g/1/aaaaaa/"], checkpoint, session=session
+    )
+    assert result["status"] == "completed"
+    assert [item["gid"] for item in result["records"]] == ["1"]
+    assert result["missing_pairs"] == []
+    assert result["audit"]["requested_pairs"] == 1
+    assert result["audit"]["completed_pairs"] == 1
+    assert result["audit"]["returned_records"] == 1
+    assert result["audit"]["missing_pairs"] == 0
+    assert session.calls == 0
