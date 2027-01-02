@@ -17,3 +17,9 @@ The app uses normally accessible public pages only. It does not bypass login, CA
 
 ## Privacy
 Favorites and history are stored in browser localStorage.
+
+## E-Hentai catalogue provenance
+- E-Hentai gallery records must identify E-Hentai as their source and retain the original gallery URL.
+- The planned catalogue is private to the My Reader owner by default; do not expose stored files publicly.
+- Source attribution and private access are transparency/access controls only. They do not grant permission to reproduce or store copyrighted gallery images. Full-page storage remains disabled unless the relevant rights or permission are verified.
+- The IMHentai pipeline is separate and must not be changed by E-Hentai sync work.
