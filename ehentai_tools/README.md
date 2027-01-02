@@ -5,6 +5,7 @@ This is an isolated, metadata-only toolkit. It does not change the reader UI, Wo
 ## What it does
 - Extracts canonical E-Hentai gallery URLs from accessible listing HTML.
 - Reads gallery metadata using the documented `gdata` API, in batches of at most 25.
+- Classifies returned metadata into the configured date window, older records, and records with missing dates so none are silently discarded.
 - Produces D1-compatible parameterized SQL records for the existing `eh_galleries` schema.
 - Reports exact title/artist/page-count candidates against records whose source is exactly `imhentai.xxx`; it never merges records.
 
