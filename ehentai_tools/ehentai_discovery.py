@@ -10,6 +10,23 @@ from bs4 import BeautifulSoup
 BASE = "https://e-hentai.org"
 GALLERY_RE = re.compile(r"^/g/(\d+)/([0-9a-fA-F]+)/?$")
 
+def _is_canonical_listing_url(url: str) -> bool:
+    """Accept only ordinary HTTPS listing URLs on the canonical host."""
+    try:
+        parsed = urlparse(url)
+        port = parsed.port
+    except ValueError:
+        return False
+    return (
+        parsed.scheme == "https"
+        and parsed.hostname == "e-hentai.org"
+        and parsed.username is None
+        and parsed.password is None
+        and port in (None, 443)
+        and parsed.path.startswith("/")
+    )
+
+
 class AccessRestricted(RuntimeError):
     pass
 
