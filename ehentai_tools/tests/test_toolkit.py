@@ -378,3 +378,15 @@ def test_d1_export_rejects_incomplete_and_duplicate_gallery_records():
     other = dict(item, token="fedcba")
     with pytest.raises(ValueError, match="Conflicting gallery tokens"):
         export_sql([item, other])
+
+
+def test_d1_export_rejects_invalid_gallery_identity_and_source_url():
+    import pytest
+    from ehentai_d1_export import export_sql
+    item = normalize_gallery({"gid": 13, "token": "abcdef", "title": "T", "tags": []})
+    with pytest.raises(ValueError, match="source_url does not match"):
+        export_sql([dict(item, source_url="https://e-hentai.org/g/14/abcdef/")])
+    with pytest.raises(ValueError, match="numeric gid"):
+        export_sql([dict(item, gid="../13")])
+    with pytest.raises(ValueError, match="hexadecimal token"):
+        export_sql([dict(item, token="not-a-token")])
