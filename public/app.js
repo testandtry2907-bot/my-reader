@@ -9,19 +9,23 @@ function status(s){$('#ehStatus').textContent=s}
 function tab(id){$$('main section').forEach(x=>x.hidden=x.id!==id);$$('nav button').forEach(x=>x.classList.toggle('active',x.dataset.tab===id));if(id==='favorites')drawSaved();if(id==='history')drawHistory();if(id==='imhentai'&&!$('#imGrid').dataset.loaded)imBrowse(0)}
 $$('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 function parseGalleryRows(doc){
- const rows=[...doc.querySelectorAll('table.itg tr.gtr0,table.itg tr.gtr1,tr.gtr0,tr.gtr1')];
- return rows.map(row=>{
-  const a=[...row.querySelectorAll('a[href]')].find(x=>/\/g\/\d+\/[a-f0-9]+/i.test(x.getAttribute('href')||''));
-  if(!a)return null;
-  const href=new URL(a.getAttribute('href'),'https://e-hentai.org').href;
-  const image=row.querySelector('.glthumb img,img');
-  let thumb=image?.getAttribute('data-src')||image?.getAttribute('data-lazy-src')||image?.getAttribute('src')||'';
+ const links=[...doc.querySelectorAll('a[href]')].filter(a=>/\/g\/\d+\/[a-z0-9]+\/?/i.test(a.getAttribute('href')||''));
+ const seen=new Set(),items=[];
+ for(const a of links){
+  let href;try{href=new URL(a.getAttribute('href'),'https://e-hentai.org').href}catch{continue}
+  if(seen.has(href))continue;seen.add(href);
+  let row=a.closest('tr')||a.closest('.gl1t,.gl2t,.gl3t,.gallery')||a.parentElement;
+  if(!row)continue;
+  const imgs=[...row.querySelectorAll('img')];
+  const image=imgs.find(img=>/glthumb|thumb|cover/i.test((img.className||'')+' '+(img.parentElement?.className||'')))||imgs[0];
+  let thumb=image?.getAttribute('data-src')||image?.getAttribute('data-lazy-src')||image?.getAttribute('data-original')||image?.getAttribute('src')||'';
   if(thumb){try{thumb=new URL(thumb,'https://e-hentai.org').href}catch{thumb=''}}
-  const title=(a.getAttribute('title')||a.textContent||row.querySelector('.glname')?.textContent||'Untitled gallery').replace(/\s+/g,' ').trim();
-  const meta=(row.innerText||'').replace(/\s+/g,' ').trim();
+  const title=(a.getAttribute('title')||a.textContent||row.querySelector('.glname,.glink')?.textContent||'Untitled gallery').replace(/\s+/g,' ').trim();
+  const meta=(row.innerText||row.textContent||'').replace(/\s+/g,' ').trim();
   const tags=[...row.querySelectorAll('.gt a,.gtl a,a[href*="f_search="]')].map(x=>x.textContent.trim()).filter(Boolean);
-  return {href,title,thumb,meta,tags};
- }).filter(Boolean);
+  items.push({href,title,thumb,meta,tags});
+ }
+ return items;
 }
 function render(items){
  $('#ehGrid').innerHTML=items.map((g,i)=>{
@@ -46,7 +50,7 @@ async function browse(nextPage=0){
   const doc=new DOMParser().parseFromString(source,'text/html');
   const items=parseGalleryRows(doc);
   render(items);
-  status(items.length+' public galleries found.');
+  status(items.length+' public galleries found.'+(items.length===0?' The page loaded, but no gallery links were recognized.':''));
   $('#ehPage').textContent='Page '+(page+1);
   $('#ehPrev').disabled=page===0;
   const hasNext=!!doc.querySelector('a[href*="page='+(page+1)+'"]')||items.length>=25;
