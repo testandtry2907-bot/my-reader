@@ -14,12 +14,15 @@ def match_candidate(eh, im_records, min_title_length=5):
         return {"status":"insufficient_metadata","candidate":None,"auto_merge_allowed":False}
     candidates=[]
     for im in im_records:
-        if normalize_text(im.get("source"))!="imhentai xxx":
+        if str(im.get("source") or "").strip().casefold()!="imhentai.xxx":
             continue
         if normalize_text(im.get("title"))!=title or normalize_text(im.get("artist"))!=artist:
             continue
         ep,ip=eh.get("page_count"),im.get("page_count")
-        page_ok=(ep is None or ip is None or int(ep)==int(ip))
+        try:
+            page_ok=(ep is None or ip is None or int(ep)==int(ip))
+        except (TypeError, ValueError, OverflowError):
+            page_ok=False
         candidates.append((im,page_ok))
     if len(candidates)==1 and candidates[0][1]:
         return {"status":"strong_candidate","candidate":candidates[0][0],"auto_merge_allowed":False}
