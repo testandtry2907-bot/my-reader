@@ -117,3 +117,28 @@ def test_matcher_rejects_page_count_mismatch():
     result = match_candidate(eh, ims)
     assert result["status"] == "ambiguous_or_mismatched"
     assert result["auto_merge_allowed"] is False
+
+def test_discovery_requires_timezone_aware_cutoff():
+    import pytest
+    with pytest.raises(ValueError, match="timezone-aware"):
+        discover("https://e-hentai.org/", __import__("datetime").datetime(2025, 1, 2), fetcher=lambda url: "")
+
+def test_metadata_api_stops_on_rate_limit_without_retry():
+    import pytest
+    from ehentai_metadata_importer import fetch_metadata, AccessRestricted
+
+    class Response:
+        status_code = 429
+        def raise_for_status(self):
+            raise AssertionError("must stop before generic status handling")
+
+    class Session:
+        calls = 0
+        def post(self, *args, **kwargs):
+            self.calls += 1
+            return Response()
+
+    session = Session()
+    with pytest.raises(AccessRestricted, match="stop without retry evasion"):
+        fetch_metadata([[1, "abcdef"]], session=session)
+    assert session.calls == 1
