@@ -390,3 +390,31 @@ def test_d1_export_rejects_invalid_gallery_identity_and_source_url():
         export_sql([dict(item, gid="../13")])
     with pytest.raises(ValueError, match="hexadecimal token"):
         export_sql([dict(item, token="not-a-token")])
+
+def test_checkpoint_loader_rejects_malformed_pairs_records_and_audit(tmp_path):
+    import pytest
+    from ehentai_metadata_importer import _load_checkpoint
+
+    cases = [
+        {"completed_pairs": [["1"]], "records": {}, "missing_pairs": []},
+        {"completed_pairs": [], "records": {"1": ["not", "a", "record"]}, "missing_pairs": []},
+        {"completed_pairs": [], "records": {}, "missing_pairs": [], "audit": {"restricted_batches": -1}},
+        {"completed_pairs": [], "records": {}, "missing_pairs": [], "audit": []},
+    ]
+    for index, payload in enumerate(cases):
+        path = tmp_path / f"bad-{index}.json"
+        path.write_text(json.dumps(payload), encoding="utf-8")
+        with pytest.raises(ValueError, match="Checkpoint"):
+            _load_checkpoint(path)
+
+
+def test_checkpoint_loader_rejects_corrupt_json_without_overwriting(tmp_path):
+    import pytest
+    from ehentai_metadata_importer import _load_checkpoint
+
+    path = tmp_path / "corrupt.json"
+    path.write_text("{not-json", encoding="utf-8")
+    with pytest.raises(ValueError, match="valid UTF-8 JSON"):
+        _load_checkpoint(path)
+    assert path.read_text(encoding="utf-8") == "{not-json"
+
