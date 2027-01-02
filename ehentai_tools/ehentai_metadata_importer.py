@@ -154,7 +154,7 @@ def import_urls_resumable(urls, checkpoint_path, session=None, batch_size=25, ti
     completed = {tuple(x) for x in state["completed_pairs"]}
     records = state["records"]
     missing = {tuple(x) for x in state["missing_pairs"]}
-    pending = [pair for pair in pairs if tuple(pair) not in completed]
+    pending = [pair for pair in pairs if (str(pair[0]), str(pair[1])) not in completed]
 
     processed = 0
     for batch in chunks(pending, batch_size):
