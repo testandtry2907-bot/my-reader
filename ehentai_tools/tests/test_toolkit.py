@@ -93,3 +93,27 @@ def test_discovery_stops_on_repeated_pagination_url():
     assert result.pages_read == 1
     assert result.pagination_exhausted is False
     assert result.next_url is None
+
+def test_listing_rejects_external_next_link():
+    html = '<a href="/g/12/abcdef/">gallery</a><a id="dnext" href="https://example.com/next">Next</a>'
+    urls, nxt = parse_listing(html)
+    assert urls == ["https://e-hentai.org/g/12/abcdef/"]
+    assert nxt is None
+
+def test_matcher_marks_duplicate_candidates_ambiguous():
+    eh = {"title": "A Valid Title", "artist": "Artist", "page_count": 8}
+    ims = [
+        {"source": "imhentai.xxx", "title": "A Valid Title", "artist": "Artist", "page_count": 8},
+        {"source": "imhentai.xxx", "title": "A Valid Title", "artist": "Artist", "page_count": 8},
+    ]
+    result = match_candidate(eh, ims)
+    assert result["status"] == "ambiguous_or_mismatched"
+    assert result["candidate"] is None
+    assert result["auto_merge_allowed"] is False
+
+def test_matcher_rejects_page_count_mismatch():
+    eh = {"title": "A Valid Title", "artist": "Artist", "page_count": 8}
+    ims = [{"source": "imhentai.xxx", "title": "A Valid Title", "artist": "Artist", "page_count": 9}]
+    result = match_candidate(eh, ims)
+    assert result["status"] == "ambiguous_or_mismatched"
+    assert result["auto_merge_allowed"] is False
