@@ -124,14 +124,40 @@ def _load_checkpoint(path):
     target = Path(path)
     if not target.exists():
         return {"completed_pairs": [], "records": {}, "missing_pairs": []}
-    data = json.loads(target.read_text(encoding="utf-8"))
+    try:
+        data = json.loads(target.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise ValueError("Checkpoint is not valid UTF-8 JSON") from exc
     if not isinstance(data, dict):
         raise ValueError("Checkpoint must contain a JSON object")
     for key in ("completed_pairs", "records", "missing_pairs"):
         if key not in data:
             data[key] = [] if key != "records" else {}
-    if not isinstance(data["completed_pairs"], list) or not isinstance(data["records"], dict) or not isinstance(data["missing_pairs"], list):
+    if (not isinstance(data["completed_pairs"], list)
+            or not isinstance(data["records"], dict)
+            or not isinstance(data["missing_pairs"], list)):
         raise ValueError("Checkpoint has an invalid structure")
+
+    for field in ("completed_pairs", "missing_pairs"):
+        for pair in data[field]:
+            if (not isinstance(pair, list) or len(pair) != 2
+                    or any(not isinstance(value, str) or not value.strip() for value in pair)):
+                raise ValueError(f"Checkpoint {field} contains an invalid gallery pair")
+
+    for gid, item in data["records"].items():
+        if (not isinstance(gid, str) or not gid.strip() or not isinstance(item, dict)
+                or str(item.get("gid", "")) != gid
+                or not isinstance(item.get("token"), str) or not item["token"].strip()):
+            raise ValueError("Checkpoint records contain an invalid gallery record")
+
+    audit = data.get("audit", {})
+    if not isinstance(audit, dict):
+        raise ValueError("Checkpoint audit must be an object")
+    for key in ("token_mismatches", "restricted_batches"):
+        value = audit.get(key, 0)
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError(f"Checkpoint audit counter {key} must be a non-negative integer")
+    data["audit"] = audit
     return data
 
 
