@@ -84,3 +84,25 @@ def import_urls(urls, session=None, batch_size=25, timeout=20):
     for batch in chunks(pairs,batch_size):
         output.extend(fetch_metadata(batch,session=session,timeout=timeout))
     return output
+
+def coverage_audit(discovery, date_buckets):
+    """Return a conservative audit; pagination exhaustion never proves historical completeness."""
+    in_window = date_buckets.get("in_window", [])
+    older = date_buckets.get("older_than_window", [])
+    undated = date_buckets.get("undated", [])
+    exhausted = bool(getattr(discovery, "pagination_exhausted", False))
+    return {
+        "status": "pagination_exhausted_unverified" if exhausted else "partial",
+        "pages_read": int(getattr(discovery, "pages_read", 0)),
+        "pagination_exhausted": exhausted,
+        "resume_url": getattr(discovery, "next_url", None),
+        "in_window_count": len(in_window),
+        "older_than_window_count": len(older),
+        "undated_count": len(undated),
+        "historical_complete": False,
+        "limitations": [
+            "Listing selectors and pagination have not been validated against current live E-Hentai HTML.",
+            "Pagination exhaustion alone does not prove that every gallery in the date window was discoverable.",
+            "Undated metadata cannot be assigned confidently to the requested date window."
+        ]
+    }
