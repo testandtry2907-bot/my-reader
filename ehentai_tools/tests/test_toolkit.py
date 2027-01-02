@@ -64,3 +64,32 @@ def test_date_window_keeps_older_and_undated_records_visible():
     assert [x["gid"] for x in result["in_window"]]==["1"]
     assert [x["gid"] for x in result["older_than_window"]]==["2"]
     assert [x["gid"] for x in result["undated"]]==["3"]
+
+def test_discovery_page_cap_returns_resume_cursor():
+    pages = {
+        "https://e-hentai.org/?page=1": '<a href="/g/1/aaaaaa/">one</a><a id="dnext" href="/?page=2">Next</a>',
+        "https://e-hentai.org/?page=2": '<a href="/g/2/bbbbbb/">two</a><a id="dnext" href="/?page=3">Next</a>',
+    }
+    result = discover(
+        "https://e-hentai.org/?page=1",
+        __import__("datetime").datetime(2025, 1, 2, tzinfo=__import__("datetime").timezone.utc),
+        max_pages=2,
+        fetcher=lambda url: pages[url],
+    )
+    assert result.pages_read == 2
+    assert result.next_url == "https://e-hentai.org/?page=3"
+    assert result.pagination_exhausted is False
+    assert result.reached_date_boundary is False
+    assert len(result.gallery_urls) == 2
+
+def test_discovery_stops_on_repeated_pagination_url():
+    html = '<a href="/g/1/aaaaaa/">one</a><a id="dnext" href="/?page=1">Next</a>'
+    result = discover(
+        "https://e-hentai.org/?page=1",
+        __import__("datetime").datetime(2025, 1, 2, tzinfo=__import__("datetime").timezone.utc),
+        max_pages=5,
+        fetcher=lambda url: html,
+    )
+    assert result.pages_read == 1
+    assert result.pagination_exhausted is False
+    assert result.next_url is None
