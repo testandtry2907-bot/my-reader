@@ -10,7 +10,7 @@ This is an isolated, metadata-only toolkit. It does not change the reader UI, Wo
 - Reports exact title/artist/page-count candidates against records whose source is exactly `imhentai.xxx`; it never merges records.
 
 ## Important coverage limitation
-Listing pagination is not proof of complete coverage for the previous two years. This tool does not claim a complete historical import. A coverage audit and live validation of E-Hentai listing selectors/pagination are required before any production import. The date boundary is a configured target, not a guarantee.
+Listing pagination is not proof of complete coverage for the previous two years. This tool does not claim a complete historical import. A conservative coverage audit reports pagination status, resume URL, date-bucket counts, and explicit limitations. It always marks historical completeness as unverified, even when pagination ends, until current live listing behavior and historical coverage are independently validated. The date boundary is a configured target, not a guarantee.
 
 ## Safety
 - Metadata only. No gallery page/image downloads.
